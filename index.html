@@ -361,9 +361,6 @@ function buildRoadMesh(paths,kind){
  gl.bindBuffer(gl.ARRAY_BUFFER,normal);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.STATIC_DRAW);
  return {position,normal,count:positions.length/3};
 }
-const roadShoulderMesh=buildRoadMesh(ROAD_PATHS,'shoulder');
-const roadSurfaceMesh=buildRoadMesh(ROAD_PATHS,'surface');
-const roadMarkingMesh=buildRoadMesh(ROAD_PATHS,'markings');
 function drawRoadMesh(mesh,color,vp){
  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.position);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normal);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
@@ -408,6 +405,10 @@ placeBatch(62,(x,z)=>({type:'tree',x,z,scale:seeded(.82,1.22),variant:Math.floor
 placeBatch(34,(x,z)=>({type:'rock',x,z,s:seeded(.48,1.08)}),1.35,80,1);
 placeBatch(26,(x,z)=>({type:'crate',x,z}),.95,78,1);
 placeBatch(14,(x,z)=>({type:'wall',x,z,rotation:Math.floor(mapRand()*4)*Math.PI/2}),2.0,78,1.6);
+// Build GPU road buffers only after ROAD_PATHS and terrainY have been initialized.
+const roadShoulderMesh=buildRoadMesh(ROAD_PATHS,'shoulder');
+const roadSurfaceMesh=buildRoadMesh(ROAD_PATHS,'surface');
+const roadMarkingMesh=buildRoadMesh(ROAD_PATHS,'markings');
 let bots=[],initialBots=[];
 let authClient=null,currentUser=null,currentProfile=null,authMode='signin',matchResultSaved=false;
 const initialObjects=objects.map(o=>({...o}));
