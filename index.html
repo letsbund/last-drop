@@ -1130,6 +1130,122 @@ function drawGroundWeapon(x,y,z,id,vp,angle=-.62){
  for(const mesh of meshes)drawWeaponMesh(mesh,x,y+.13,z,1,1,1,mesh.color,vp,angle);
 }
 
+
+function drawEnemyWeapon(bot,by,torsoY,aim,vp,isBoss=false){
+ const fx=Math.sin(aim),fz=-Math.cos(aim);
+ const gunClass=bot.weaponClass||'rifle';
+ const gunLength=isBoss?1.22:(gunClass==='sniper'?1.34:(gunClass==='shotgun'?1.08:(gunClass==='smg'?.66:.98)));
+ const gunColor=isBoss?[.075,.055,.11]:(gunClass==='shotgun'?[.34,.24,.15]:gunClass==='sniper'?[.38,.43,.46]:[.10,.13,.15]);
+ const gunX=bot.x+fx*.31,gunZ=bot.z+fz*.31,gunY=by+torsoY+.10;
+ drawRot(gunX+fx*.18,gunY,gunZ+fz*.18,isBoss?.24:.18,isBoss?.20:.17,gunLength,gunColor,vp,Math.PI-aim);
+ drawRot(gunX+fx*(.20+gunLength*.48),gunY,gunZ+fz*(.20+gunLength*.48),.075,.075,.22,[.045,.055,.06],vp,Math.PI-aim);
+ drawRot(gunX-fx*.12,gunY-.24,gunZ-fz*.12,isBoss?.19:.16,isBoss?.32:.29,.22,[.07,.085,.095],vp,Math.PI-aim);
+ if(gunClass==='sniper'&&!isBoss){drawRot(gunX+fx*.03,gunY+.17,gunZ+fz*.03,.13,.15,.43,[.12,.16,.19],vp,Math.PI-aim);drawRot(gunX+fx*.03,gunY+.19,gunZ+fz*.03,.08,.08,.31,[.55,.65,.70],vp,Math.PI-aim)}
+ else if(gunClass==='shotgun'&&!isBoss)drawRot(gunX+fx*.10,gunY-.10,gunZ+fz*.10,.16,.16,.42,[.38,.26,.15],vp,Math.PI-aim);
+ else drawRot(gunX+fx*.04,gunY+.13,gunZ+fz*.04,isBoss?.21:.17,.10,.25,isBoss?[.28,.12,.42]:[.16,.20,.22],vp,Math.PI-aim);
+ if(bot.muzzleFlash>0)drawSphere(bot.x+fx*(.50+gunLength*.54),by+torsoY+.10,bot.z+fz*(.50+gunLength*.54),isBoss?.20:.16,.11,.16,[1,.72,.24],vp);
+}
+function drawAssaultCharacter(bot,by,aim,vp){
+ const fx=Math.sin(aim),fz=-Math.cos(aim),rx=Math.cos(aim),rz=Math.sin(aim);
+ const crouch=bot.duckTimer>0?.30:0,torsoCrouch=bot.duckTimer>0?.34:0,headCrouch=bot.duckTimer>0?.459:0;
+ const phase=elapsed*8+bot.x*.7+bot.z*.25;
+ const bob=Math.sin(phase*1.05)*.028;
+ const step=Math.sin(phase)*.075;
+ const torsoY=.80-torsoCrouch+bob,headY=1.96-headCrouch+bob;
+ const dark=[.055,.075,.095],suit=[.15,.20,.27],armor=[.48,.56,.63],light=[.66,.72,.76],red=[.86,.12,.12];
+ const front=(forward,side=0)=>[bot.x+fx*forward+rx*side,bot.z+fz*forward+rz*side];
+ for(const side of [-1,1]){
+  const stride=side*step*.62,px=bot.x+rx*side*.22+fx*stride,pz=bot.z+rz*side*.22+fz*stride;
+  drawRot(px,by+.39-crouch*.18,pz,.30,.70,.34,suit,vp,-aim);
+  drawRot(px+fx*.045,by+.18-crouch*.08,pz+fz*.045,.34,.26,.40,dark,vp,-aim);
+  drawRot(px+fx*.10,by+.53-crouch*.16,pz+fz*.10,.32,.19,.37,armor,vp,-aim);
+ }
+ drawRot(bot.x,by+torsoY,bot.z,.86,1.02,.55,suit,vp,-aim);
+ drawRot(bot.x,by+torsoY+.10,bot.z,.80,.62,.58,armor,vp,-aim);
+ drawRot(bot.x,by+.50-crouch*.55,bot.z,.88,.18,.58,dark,vp,-aim);
+ let p=front(.335);drawRot(p[0],by+torsoY+.10,p[1],.58,.48,.045,[.31,.39,.47],vp,-aim);
+ p=front(.365);drawRot(p[0],by+torsoY+.16,p[1],.25,.14,.035,red,vp,-aim);
+ for(const side of [-1,1]){
+  const sx=bot.x+rx*side*.53,sz=bot.z+rz*side*.53;
+  drawRot(sx,by+torsoY+.23,sz,.34,.36,.38,light,vp,-aim);
+  drawRot(sx,by+torsoY-.16,sz,.25,.48,.27,suit,vp,-aim);
+  drawRot(sx+fx*.035,by+torsoY-.39,sz+fz*.035,.27,.20,.29,dark,vp,-aim);
+  drawRot(sx+fx*.18,by+torsoY+.25,sz+fz*.18,.12,.16,.045,red,vp,-aim);
+ }
+ drawRot(bot.x-fx*.34,by+torsoY+.02,bot.z-fz*.34,.43,.62,.25,[.10,.14,.20],vp,-aim);
+ drawRot(bot.x-fx*.48,by+torsoY+.12,bot.z-fz*.48,.18,.22,.07,red,vp,-aim);
+ drawRot(bot.x,by+headY,bot.z,.62,.52,.60,dark,vp,-aim);
+ drawRot(bot.x,by+headY+.17,bot.z,.66,.19,.62,armor,vp,-aim);
+ p=front(.315);drawRot(p[0],by+headY-.015,p[1],.46,.17,.045,[.025,.035,.05],vp,-aim);
+ p=front(.345);drawRot(p[0],by+headY+.005,p[1],.36,.055,.025,red,vp,-aim);
+ for(const side of [-1,1])drawRot(bot.x+rx*side*.34,by+headY,bot.z+rz*side*.34,.10,.27,.20,light,vp,-aim);
+ drawEnemyWeapon(bot,by,torsoY,aim,vp,false);
+}
+function drawOverlordCharacter(bot,by,aim,vp){
+ const fx=Math.sin(aim),fz=-Math.cos(aim),rx=Math.cos(aim),rz=Math.sin(aim);
+ const crouch=bot.duckTimer>0?.24:0,torsoCrouch=bot.duckTimer>0?.34:0,headCrouch=bot.duckTimer>0?.459:0;
+ const phase=elapsed*5.2+bot.x*.35;
+ const bob=Math.sin(phase)*.035;
+ const step=Math.sin(phase*1.15)*.055;
+ const torsoY=1.08-torsoCrouch+bob,headY=2.72-headCrouch+bob;
+ const dark=[.055,.045,.095],armor=[.16,.12,.25],mid=[.27,.20,.39],violet=bot.enraged?[1,.12,.20]:[.72,.16,.96],bright=bot.enraged?[1,.34,.12]:[.88,.42,1];
+ const front=(forward,side=0)=>[bot.x+fx*forward+rx*side,bot.z+fz*forward+rz*side];
+ for(const side of [-1,1]){
+  const stride=side*step*.5,px=bot.x+rx*side*.34+fx*stride,pz=bot.z+rz*side*.34+fz*stride;
+  drawRot(px,by+.48-crouch*.12,pz,.42,.92,.46,armor,vp,-aim);
+  drawRot(px+fx*.08,by+.22,pz+fz*.08,.48,.34,.55,dark,vp,-aim);
+  drawRot(px+fx*.10,by+.70,pz+fz*.10,.46,.28,.52,mid,vp,-aim);
+ }
+ drawRot(bot.x,by+torsoY,bot.z,1.24,1.36,.82,dark,vp,-aim);
+ drawRot(bot.x,by+torsoY+.06,bot.z,1.15,1.05,.78,armor,vp,-aim);
+ drawRot(bot.x,by+.57-crouch*.45,bot.z,1.18,.24,.78,dark,vp,-aim);
+ for(const side of [-1,1]){
+  const sx=bot.x+rx*side*.78,sz=bot.z+rz*side*.78;
+  drawRot(sx,by+torsoY+.39,sz,.62,.46,.68,mid,vp,-aim);
+  drawRot(sx,by+torsoY+.12,sz,.34,.70,.38,armor,vp,-aim);
+  drawRot(sx+fx*.10,by+torsoY-.25,sz+fz*.10,.38,.28,.43,dark,vp,-aim);
+  drawRot(sx+fx*.29,by+torsoY+.42,sz+fz*.29,.16,.20,.055,violet,vp,-aim);
+ }
+ let p=front(.45);drawRot(p[0],by+torsoY+.12,p[1],.90,.82,.075,mid,vp,-aim);
+ p=front(.50);drawRot(p[0],by+torsoY+.16,p[1],.46,.50,.055,dark,vp,-aim);
+ p=front(.545);drawSphere(p[0],by+torsoY+.12,p[1],.19,.23,.09,violet,vp);
+ drawRot(p[0],by+torsoY-.30,p[1],.62,.13,.06,bright,vp,-aim);
+ drawRot(bot.x,by+headY,bot.z,.82,.66,.76,dark,vp,-aim);
+ drawRot(bot.x,by+headY+.22,bot.z,.88,.18,.78,mid,vp,-aim);
+ p=front(.395,-.18);drawRot(p[0],by+headY-.02,p[1],.12,.075,.035,bright,vp,-aim);
+ p=front(.395,.18);drawRot(p[0],by+headY-.02,p[1],.12,.075,.035,bright,vp,-aim);
+ for(const side of [-1,1]){
+  const hx=bot.x+rx*side*.34+fx*.02,hz=bot.z+rz*side*.34+fz*.02;
+  drawRot(hx,by+headY+.48,hz,.18,.40,.19,mid,vp,-aim);
+  drawRot(hx+rx*side*.055,by+headY+.70,hz+rz*side*.055,.15,.23,.16,violet,vp,-aim);
+ }
+ drawEnemyWeapon(bot,by,torsoY,aim,vp,true);
+}
+function drawGenericBotCharacter(bot,by,aim,vp){
+ const fx=Math.sin(aim),fz=-Math.cos(aim),rx=Math.cos(aim),rz=Math.sin(aim);
+ const crouch=bot.duckTimer>0?.34:0,bob=Math.sin(elapsed*9+bot.x*.7)*.035;
+ const torsoY=.78-crouch+bob,headY=1.96-crouch*1.35+bob,legH=bot.duckTimer>0?.55:.72;
+ const outfit=bot.trainingDummy?[.72,.28,.08]:(bot.outfit||[.12,.25,.34]);
+ draw(bot.x,by+torsoY,bot.z,.78,bot.duckTimer>0?.82:1.02,.48,outfit,vp);
+ draw(bot.x,by+headY,bot.z,.58,bot.duckTimer>0?.40:.36,.58,[.20,.27,.31],vp);
+ draw(bot.x,by+headY+.20,bot.z,.54,.12,.54,[.07,.10,.13],vp);
+ const armY=by+torsoY+.08;
+ draw(bot.x-rx*.48,armY,bot.z-rz*.48,.27,.66,.30,outfit,vp);draw(bot.x+rx*.48,armY,bot.z+rz*.48,.27,.66,.30,outfit,vp);
+ const gunClass=bot.weaponClass||'rifle',gunLength=gunClass==='sniper'?1.34:(gunClass==='shotgun'?1.08:(gunClass==='smg'?.66:.98));
+ const gunColor=gunClass==='shotgun'?[.34,.24,.15]:gunClass==='sniper'?[.38,.43,.46]:[.10,.13,.15];
+ const gunX=bot.x+fx*.28,gunZ=bot.z+fz*.28,gunY=by+torsoY+.10;
+ drawRot(gunX+fx*.18,gunY,gunZ+fz*.18,.18,.17,gunLength,gunColor,vp,Math.PI-aim);
+ drawRot(gunX+fx*(.20+gunLength*.48),gunY,gunZ+fz*(.20+gunLength*.48),.075,.075,.22,[.045,.055,.06],vp,Math.PI-aim);
+ drawRot(gunX-fx*.12,gunY-.24,gunZ-fz*.12,.16,.29,.22,[.07,.085,.095],vp,Math.PI-aim);
+ if(gunClass==='sniper'){drawRot(gunX+fx*.03,gunY+.17,gunZ+fz*.03,.13,.15,.43,[.12,.16,.19],vp,Math.PI-aim);drawRot(gunX+fx*.03,gunY+.19,gunZ+fz*.03,.08,.08,.31,[.55,.65,.70],vp,Math.PI-aim)}
+ else if(gunClass==='shotgun')drawRot(gunX+fx*.10,gunY-.10,gunZ+fz*.10,.16,.16,.42,[.38,.26,.15],vp,Math.PI-aim);
+ else drawRot(gunX+fx*.04,gunY+.13,gunZ+fz*.04,.17,.10,.25,[.16,.20,.22],vp,Math.PI-aim);
+ draw(bot.x-rx*.23,by+legH*.5,bot.z-rz*.23,.28,legH,.32,[.08,.13,.18],vp);draw(bot.x+rx*.23,by+legH*.5,bot.z+rz*.23,.28,legH,.32,[.08,.13,.18],vp);
+ draw(bot.x+fx*.23,by+torsoY+.36,bot.z+fz*.23,.22,.16,.22,[.55,.37,.25],vp);draw(bot.x-fx*.12,by+torsoY+.37,bot.z-fz*.12,.22,.16,.22,[.55,.37,.25],vp);
+ if(bot.muzzleFlash>0)drawSphere(bot.x+fx*(.50+gunLength*.54),by+torsoY+.10,bot.z+fz*(.50+gunLength*.54),.16,.11,.16,[1,.72,.24],vp);
+ if(bot.trainingDummy)drawSphere(bot.x+fx*.34,by+1.15,bot.z+fz*.34,.20,.20,.09,[1,.78,.08],vp);
+}
+
 function render(){if(gl.isContextLost())throw new Error('WebGL-Kontext verloren. Bitte Seite neu laden.');gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(prog);let aspect=canvas.width/canvas.height,eye=[px,terrainY(px,pz)+1.55+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),scoped=aiming&&inventory[activeSlot]?.class==='sniper',vp=matMul(perspective(scoped?.34:1.08,aspect,.1,180),look(eye,center));
 gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 drawTerrain(vp);
@@ -1155,29 +1271,9 @@ for(const l of lootDrops){const gy=terrainY(l.x,l.z);if(l.type==='weapon'){drawG
 for(let i=0;i<100;i++){let a=i/100*Math.PI*2;draw(Math.cos(a)*zoneR,.12,Math.sin(a)*zoneR,.32,.28,.32,[.67,1,.34],vp)}
 for(let bot of bots)if(bot.alive){
  const by=terrainY(bot.x,bot.z),aim=Math.atan2(px-bot.x,-(pz-bot.z));
- const fx=Math.sin(aim),fz=-Math.cos(aim),rx=Math.cos(aim),rz=Math.sin(aim);
- const crouch=bot.duckTimer>0?.34:0,bob=Math.sin(elapsed*9+bot.x*.7)*.035;
- const torsoY=(bot.boss?1.05:.78)-crouch+bob,headY=(bot.boss?2.72:1.96)-crouch*1.35+bob;
- const legH=bot.duckTimer>0?.55:.72;
- const outfit=bot.trainingDummy?[.72,.28,.08]:bot.boss?[.42,.12,.12]:(bot.outfit||[.12,.25,.34]);
- draw(bot.x,by+torsoY,bot.z,bot.boss?1.12:.78,bot.duckTimer>0?.82:(bot.boss?1.38:1.02),bot.boss?.72:.48,outfit,vp);
- draw(bot.x,by+headY,bot.z,bot.boss?.8:.58,bot.duckTimer>0?.40:(bot.boss?.48:.36),bot.boss?.8:.58,bot.boss?[.65,.18,.12]:[.20,.27,.31],vp);
- draw(bot.x,by+headY+.20,bot.z,bot.boss?.74:.54,.12,bot.boss?.74:.54,[.07,.10,.13],vp);
- const armY=by+torsoY+.08;
- draw(bot.x-rx*.48,armY,bot.z-rz*.48,.27,.66,.30,outfit,vp);draw(bot.x+rx*.48,armY,bot.z+rz*.48,.27,.66,.30,outfit,vp);
- const gunClass=bot.weaponClass||'rifle',gunLength=gunClass==='sniper'?1.34:(gunClass==='shotgun'?1.08:(gunClass==='smg'?.66:.98));
- const gunColor=gunClass==='shotgun'?[.34,.24,.15]:gunClass==='sniper'?[.38,.43,.46]:[.10,.13,.15];
- const gunX=bot.x+fx*.28,gunZ=bot.z+fz*.28,gunY=by+torsoY+.10;
- drawRot(gunX+fx*.18,gunY,gunZ+fz*.18,.18,.17,gunLength,gunColor,vp,Math.PI-aim);
- drawRot(gunX+fx*(.20+gunLength*.48),gunY,gunZ+fz*(.20+gunLength*.48),.075,.075,.22,[.045,.055,.06],vp,Math.PI-aim);
- drawRot(gunX-fx*.12,gunY-.24,gunZ-fz*.12,.16,.29,.22,[.07,.085,.095],vp,Math.PI-aim);
- if(gunClass==='sniper'){drawRot(gunX+fx*.03,gunY+.17,gunZ+fz*.03,.13,.15,.43,[.12,.16,.19],vp,Math.PI-aim);drawRot(gunX+fx*.03,gunY+.19,gunZ+fz*.03,.08,.08,.31,[.55,.65,.70],vp,Math.PI-aim)}
- else if(gunClass==='shotgun')drawRot(gunX+fx*.10,gunY-.10,gunZ+fz*.10,.16,.16,.42,[.38,.26,.15],vp,Math.PI-aim);
- else drawRot(gunX+fx*.04,gunY+.13,gunZ+fz*.04,.17,.10,.25,[.16,.20,.22],vp,Math.PI-aim);
- draw(bot.x-rx*.23,by+legH*.5,bot.z-rz*.23,.28,legH,.32,[.08,.13,.18],vp);draw(bot.x+rx*.23,by+legH*.5,bot.z+rz*.23,.28,legH,.32,[.08,.13,.18],vp);
- draw(bot.x+fx*.23,by+torsoY+.36,bot.z+fz*.23,.22,.16,.22,[.55,.37,.25],vp);draw(bot.x-fx*.12,by+torsoY+.37,bot.z-fz*.12,.22,.16,.22,[.55,.37,.25],vp);
- if(bot.muzzleFlash>0)drawSphere(bot.x+fx*(.50+gunLength*.54),by+torsoY+.10,bot.z+fz*(.50+gunLength*.54),.16,.11,.16,[1,.72,.24],vp);
- if(bot.trainingDummy)drawSphere(bot.x+fx*.34,by+1.15,bot.z+fz*.34,.20,.20,.09,[1,.78,.08],vp);
+ if(bot.boss)drawOverlordCharacter(bot,by,aim,vp);
+ else if(bot.role==='ASSAULT'&&!bot.trainingDummy)drawAssaultCharacter(bot,by,aim,vp);
+ else drawGenericBotCharacter(bot,by,aim,vp);
 }
 for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.sin(p.yaw||0),fz=-Math.cos(p.yaw||0),rx=Math.cos(p.yaw||0),rz=Math.sin(p.yaw||0);draw(p.x,py+.78,p.z,.78,1.02,.48,[.08,.48,.68],vp);draw(p.x,py+1.55,p.z,.72,.62,.62,[.06,.31,.52],vp);draw(p.x,py+1.98,p.z,.58,.38,.58,[.12,.42,.66],vp);draw(p.x,py+2.14,p.z,.54,.12,.54,[.07,.15,.23],vp);draw(p.x-rx*.48,py+.86,p.z-rz*.48,.27,.78,.3,[.07,.32,.49],vp);draw(p.x+rx*.48,py+.86,p.z+rz*.48,.27,.78,.3,[.07,.32,.49],vp);drawRot(p.x+fx*.55,py+1.02,p.z+fz*.55,.14,.14,.82,[.12,.14,.16],vp,Math.PI-(p.yaw||0))}
 // First-person weapon is rendered by the HUD model only; remove floating world-space duplicate.
