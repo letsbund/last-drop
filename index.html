@@ -189,6 +189,11 @@ let nl=gl.getAttribLocation(prog,'n');gl.enableVertexAttribArray(nl);gl.vertexAt
 const sphereVerts=[],sphereNorms=[],sphereLat=10,sphereLon=14;
 for(let iy=0;iy<sphereLat;iy++){const a0=Math.PI*iy/sphereLat,a1=Math.PI*(iy+1)/sphereLat;for(let ix=0;ix<sphereLon;ix++){const b0=2*Math.PI*ix/sphereLon,b1=2*Math.PI*(ix+1)/sphereLon;const p=(a,b)=>[Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b)];for(const v of [p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b0),p(a1,b1),p(a0,b1)]){sphereVerts.push(...v);sphereNorms.push(...v)}}}
 const spherePB=gl.createBuffer(),sphereNB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sphereVerts),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sphereNorms),gl.STATIC_DRAW);const sphereCount=sphereVerts.length/3;
+const terrainPos=[],terrainNor=[],TERRAIN_SEG=84,TERRAIN_SIZE=150;
+for(let iz=0;iz<TERRAIN_SEG;iz++)for(let ix=0;ix<TERRAIN_SEG;ix++){const x0=-75+TERRAIN_SIZE*ix/TERRAIN_SEG,x1=-75+TERRAIN_SIZE*(ix+1)/TERRAIN_SEG,z0=-75+TERRAIN_SIZE*iz/TERRAIN_SEG,z1=-75+TERRAIN_SIZE*(iz+1)/TERRAIN_SEG;for(const [x,z] of [[x0,z0],[x1,z0],[x1,z1],[x0,z0],[x1,z1],[x0,z1]]){const y=terrainY(x,z),dx=(terrainY(x+.18,z)-terrainY(x-.18,z))/.36,dz=(terrainY(x,z+.18)-terrainY(x,z-.18))/.36;terrainPos.push(x,y,z);terrainNor.push(...norm([-dx,1,-dz]))}}
+const terrainPB=gl.createBuffer(),terrainNB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainPos),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainNor),gl.STATIC_DRAW);const terrainCount=terrainPos.length/3;
+function drawTerrain(vp){gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);const m=model(0,0,0,1,1,1);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,[.29,.52,.25]);gl.drawArrays(gl.TRIANGLES,0,terrainCount);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0)}
+
 const um=gl.getUniformLocation(prog,'mvp'),uModel=gl.getUniformLocation(prog,'model'),uc=gl.getUniformLocation(prog,'color');
 function matMul(a,b){let o=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
 function perspective(f,a,n,fz){let t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fz+n)/(n-fz),-1,0,0,2*fz*n/(n-fz),0])}
@@ -200,11 +205,16 @@ function drawRot(x,y,z,sx,sy,sz,color,vp,a){let m=modelRot(x,y,z,sx,sy,sz,a);gl.
 function draw(x,y,z,sx,sy,sz,color,vp){let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
 function drawSphere(x,y,z,sx,sy,sz,color,vp){gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,sphereCount);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0)}
 const rand=(a,b)=>a+Math.random()*(b-a);
+let layoutSeed=0x51A7D09;function mapRand(){layoutSeed=(layoutSeed*1664525+1013904223)>>>0;return layoutSeed/4294967296}const seeded=(a,b)=>a+mapRand()*(b-a);
+function terrainY(x,z){const broad=Math.sin(x*.071+1.1)*.72+Math.cos(z*.063-.7)*.62+Math.sin((x+z)*.043)*.42+Math.cos((x-z)*.052)*.28;const ridge=Math.max(0,Math.sin(x*.035+z*.028))*Math.max(0,Math.cos(z*.031-x*.018))*.72;const d=Math.sqrt(((x-28)/12.8)**2+((z+37)/10.4)**2);const basin=d<1.28?-1.35*Math.pow(Math.max(0,1-d/1.28),.72):0;return broad+ridge+basin;}
+function reservedSpot(x,z,pad=0){if(Math.hypot(x,z)<14+pad)return true;if(Math.abs(x)<5.4+pad&&z<5&&z>-80)return true;if(Math.sqrt(((x-28)/(12.8+pad))**2+((z+37)/(10.4+pad))**2)<1.08)return true;if(Math.hypot(x+18,z+48)<5+pad)return true;for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6;if(Math.hypot(x-Math.cos(a)*r,z-Math.sin(a)*r)<2.7+pad)return true}return false}
 let objects=[];
-for(let i=0;i<62;i++){let x=rand(-68,68),z=rand(-68,68);if(Math.hypot(x,z)<13)continue;objects.push({type:'tree',x,z})}
-for(let i=0;i<17;i++){let x=rand(-52,52),z=rand(-52,52);if(Math.hypot(x,z)<16)continue;objects.push({type:'house',x,z,w:rand(3.5,6.5),h:rand(3.5,5.5)})}
-for(let i=0;i<34;i++){let x=rand(-66,66),z=rand(-66,66);if(Math.hypot(x,z)>12)objects.push({type:'rock',x,z,s:rand(.45,1.15)})}
-for(let i=0;i<22;i++){let x=rand(-62,62),z=rand(-62,62);if(Math.hypot(x,z)>12)objects.push({type:'crate',x,z})}
+function overlapsPlaced(x,z,r){return objects.some(o=>{const rr=o.type==='house'?Math.hypot(o.w*.58,2.45):o.type==='tree'?1.65:o.type==='rock'?o.s*1.35:o.type==='crate'?.9:1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
+function placeBatch(count,make,radius,range=66,pad=1){let made=0,tries=0;while(made<count&&tries<count*120){tries++;const x=seeded(-range,range),z=seeded(-range,range);if(reservedSpot(x,z,pad)||overlapsPlaced(x,z,radius))continue;objects.push(make(x,z));made++}}
+placeBatch(13,(x,z)=>({type:'house',x,z,w:seeded(3.8,6.2),h:seeded(3.2,5.2),variant:Math.floor(mapRand()*4),rotation:Math.floor(mapRand()*4)*Math.PI/2}),4.3,54,3);
+placeBatch(54,(x,z)=>({type:'tree',x,z,scale:seeded(.82,1.22),variant:Math.floor(mapRand()*3)}),1.9,68,1);
+placeBatch(27,(x,z)=>({type:'rock',x,z,s:seeded(.45,1.05)}),1.1,66,1);
+placeBatch(18,(x,z)=>({type:'crate',x,z}),.95,62,1);
 let bots=[];for(let i=0;i<12;i++){let a=Math.random()*Math.PI*2,r=rand(17,43);bots.push({x:Math.cos(a)*r,z:Math.sin(a)*r,hp:100,alive:true,cd:rand(1,3)})}
 const initialObjects=objects.map(o=>({...o}));
 const initialBots=bots.map(b=>({...b}));
@@ -256,7 +266,7 @@ const PLAYER_RADIUS=.48;
 function circleRectHit(x,z,cx,cz,hx,hz,r){const qx=Math.max(cx-hx,Math.min(x,cx+hx)),qz=Math.max(cz-hz,Math.min(z,cz+hz));return (x-qx)*(x-qx)+(z-qz)*(z-qz)<r*r}
 function collidesAt(x,z){
  if(x<-73+PLAYER_RADIUS||x>73-PLAYER_RADIUS||z<-73+PLAYER_RADIUS||z>73-PLAYER_RADIUS)return true;
- if(circleRectHit(x,z,28,-37,11.5,9,PLAYER_RADIUS))return true;
+ if(Math.sqrt(((x-28)/12.8)**2+((z+37)/10.4)**2)<1+PLAYER_RADIUS/10)return true;
  if(circleRectHit(x,z,-18,-48,1.45,1.45,PLAYER_RADIUS))return true;
  // Decorative boulders placed by the terrain renderer are solid too.
  for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r;if(Math.hypot(x-bx,z-bz)<.82+PLAYER_RADIUS)return true}
@@ -438,7 +448,7 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
  for(const o of objects){if(o.type==='house'){ctx.fillStyle='#d3a66b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,8);ctx.fillStyle='#824b3b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,2)}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}}
  for(const p of Object.values(remotePlayers)){ctx.fillStyle='#ffdc70';ctx.strokeStyle='#17252b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(p.x),Y(p.z),5,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.strokeStyle='#b8ff85';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e6ffbd';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
-function render(){let aspect=canvas.width/canvas.height,eye=[px,1.7+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),vp=matMul(perspective(1.08,aspect,.1,180),look(eye,center));
+function render(){let aspect=canvas.width/canvas.height,eye=[px,terrainY(px,pz)+1.7+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),vp=matMul(perspective(1.08,aspect,.1,180),look(eye,center));
 gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 draw(0,-.72,0,150,1.2,150,[.29,.52,.25],vp);
 for(let x=-70;x<=70;x+=8)for(let z=-70;z<=70;z+=8){let v=((Math.floor(x/8)*13+Math.floor(z/8)*7)%5+5)%5;if(v===0)draw(x,-.105,z,7.85,.035,7.85,[.34,.59,.27],vp);else if(v===2)draw(x,-.11,z,7.85,.025,7.85,[.27,.49,.23],vp)}
