@@ -398,9 +398,27 @@ function terrainRawY(x,z){const broad=Math.sin(x*.071+1.1)*.72+Math.cos(z*.063-.
 function terrainY(x,z){let y=terrainRawY(x,z);if(z>-90&&z<5){const ax=Math.abs(x),t=Math.max(0,Math.min(1,(ax-4.2)/3.2)),blend=t*t*(3-2*t);y=y*(1-blend)+terrainRawY(0,z)*blend;}return y;}
 function reservedSpot(x,z,pad=0){if(Math.hypot(x,z)<14+pad)return true;if(Math.abs(x)<5.4+pad&&z<5&&z>-90)return true;if(Math.sqrt(((x-28)/(12.8+pad))**2+((z+37)/(10.4+pad))**2)<1.08)return true;if(Math.hypot(x+18,z+48)<5+pad)return true;for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6;if(Math.hypot(x-Math.cos(a)*r,z-Math.sin(a)*r)<2.7+pad)return true}return nearNewRoad(x,z,pad+1.15)}
 let objects=[];
-function overlapsPlaced(x,z,r){return objects.some(o=>{const rr=o.type==='house'?Math.hypot(o.w*.58,(o.depth||4)*.58):o.type==='tree'?1.65*(o.scale||1):o.type==='rock'?o.s*1.35:o.type==='crate'?.9:o.type==='wall'?1.82:1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
+function overlapsPlaced(x,z,r){return objects.some(o=>{const rr=o.type==='house'?Math.hypot(o.w*.58,(o.depth||4)*.58):o.type==='tree'?1.65*(o.scale||1):o.type==='rock'?o.s*1.35:o.type==='crate'?.9:o.type==='wall'?1.82:o.type==='car'?Math.hypot((o.w||2.55)*.5,(o.depth||4.8)*.5):1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
 function placeBatch(count,make,radius,range=80,pad=1){let made=0,tries=0;while(made<count&&tries<count*180){tries++;const x=seeded(-range,range),z=seeded(-range,range);if(reservedSpot(x,z,pad)||overlapsPlaced(x,z,radius))continue;objects.push(make(x,z));made++}return made}
 placeBatch(20,(x,z)=>({type:'house',x,z,w:seeded(4.5,6.8),h:seeded(3.4,5.4),variant:Math.floor(mapRand()*4),depth:seeded(4.3,6.2),rotation:Math.floor(mapRand()*4)*Math.PI/2}),4.9,72,3.8);
+function placeParkedCars(){
+ const spots=[
+  [-4.95,-38,0],[4.95,19,0],[-4.95,72,0],
+  [-34,-54.5,Math.PI/2],[34,-54.5,Math.PI/2],
+  [-34,-11.4,Math.PI/2],[34,-11.4,Math.PI/2],
+  [-34,47.5,Math.PI/2],[34,47.5,Math.PI/2]
+ ];
+ for(const [x,z,rotation] of spots){
+  const car={type:'car',x,z,w:2.55,h:1.55,depth:4.8,rotation,paint:Math.floor(mapRand()*5)};
+  const clearance=Math.hypot(car.w*.5,car.depth*.5);
+  if(overlapsPlaced(x,z,clearance))continue;
+  const base=terrainY(x,z),sampleR=2.35;
+  let stable=true;
+  for(let n=0;n<8;n++){const a=n*Math.PI/4;if(Math.abs(terrainY(x+Math.cos(a)*sampleR,z+Math.sin(a)*sampleR)-base)>.58){stable=false;break}}
+  if(stable)objects.push(car);
+ }
+}
+placeParkedCars();
 placeBatch(62,(x,z)=>({type:'tree',x,z,scale:seeded(.82,1.22),variant:Math.floor(mapRand()*3)}),1.9,80,1);
 placeBatch(34,(x,z)=>({type:'rock',x,z,s:seeded(.48,1.08)}),1.35,80,1);
 placeBatch(26,(x,z)=>({type:'crate',x,z}),.95,78,1);
@@ -490,6 +508,7 @@ function collidesAt(x,z,radius=PLAYER_RADIUS){
  for(const o of objects){
   if(o.type==='tree'){if(Math.hypot(x-o.x,z-o.z)<.88+radius)return true}
   else if(o.type==='house'){if(circleHouseHit(x,z,o,radius+.08))return true}
+  else if(o.type==='car'){if(circleHouseHit(x,z,o,radius+.12))return true}
   else if(o.type==='rock'){if(Math.hypot(x-o.x,z-o.z)<o.s*.78+radius)return true}
   else if(o.type==='crate'){if(circleRectHit(x,z,o.x,o.z,.55,.55,radius))return true}
   else if(o.type==='wall'){if(circleHouseHit(x,z,{x:o.x,z:o.z,w:3.5,depth:.35,rotation:o.rotation||0},radius))return true}
@@ -539,6 +558,8 @@ function shotBlockedAt(x,z,worldY,pad=.045){
   if(o.type==='house'){
    if(pointInOrientedBox(x,z,o.x,o.z,o.w*.5,(o.depth||4)*.5,o.rotation||0,pad)&&localY<=o.h+.48+pad)return true;
    if((o.variant===1||o.variant===3)&&Math.abs(dx-o.w*.29)<=.28+pad&&Math.abs(dz-.72)<=.30+pad&&localY<=o.h+2.25+pad)return true;
+  }else if(o.type==='car'){
+   if(pointInOrientedBox(x,z,o.x,o.z,(o.w||2.55)*.5+.08,(o.depth||4.8)*.5+.08,o.rotation||0,pad)&&localY<=(o.h||1.55)+pad)return true;
   }else if(o.type==='tree'){
    const sc=o.scale||1;
    if(Math.hypot(dx,dz)<=.34*sc+pad&&localY<=2.18*sc+pad)return true;
@@ -998,7 +1019,7 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
  ctx.fillStyle='#252f32';ctx.fillRect(X(-3.6),Y(-80),7.2*scale,84*scale);ctx.fillStyle='#b49b69';ctx.fillRect(X(-4.05),Y(-80),.55*scale,84*scale);ctx.fillRect(X(3.5),Y(-80),.55*scale,84*scale);ctx.strokeStyle='#e7d9a1';ctx.lineWidth=2;ctx.setLineDash([8,10]);ctx.beginPath();ctx.moveTo(X(0),Y(-80));ctx.lineTo(X(0),Y(4));ctx.stroke();ctx.setLineDash([]);
  ctx.fillStyle='#2586a0';ctx.beginPath();ctx.ellipse(X(28),Y(-37),11.5*scale,9*scale,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7ed4df';ctx.lineWidth=2;ctx.stroke();
  ctx.fillStyle='#b98c56';ctx.fillRect(X(-21),Y(-50),6,6);ctx.fillStyle='#d5bc8d';ctx.fillRect(X(-23),Y(-52),10,10);
- for(const o of objects){if(o.type==='house'){ctx.fillStyle='#d3a66b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,8);ctx.fillStyle='#824b3b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,2)}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}}
+ for(const o of objects){if(o.type==='house'){ctx.fillStyle='#d3a66b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,8);ctx.fillStyle='#824b3b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,2)}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}else if(o.type==='car'){ctx.fillStyle='#c9d5d8';ctx.fillRect(X(o.x)-2,Y(o.z)-4,4,8)}}
  for(const p of Object.values(remotePlayers)){ctx.fillStyle='#ffdc70';ctx.strokeStyle='#17252b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(p.x),Y(p.z),5,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.strokeStyle='#b8ff85';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e6ffbd';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
 
@@ -1323,6 +1344,28 @@ drawRot(fx,gy+o.h*.29,fz-.055,.72,1.12,.13,[.22,.13,.09],vp,rot);
 drawRot(fx,gy+o.h*.88,fz-.12,o.w*.72,.12,.18,[.31,.22,.15],vp,rot);
 if(o.variant===1||o.variant===3){drawRot(o.x+o.w*.29,gy+o.h+.82,o.z+.72,.42,1.35,.46,[.34,.22,.16],vp,rot);drawRot(o.x+o.w*.29,gy+o.h+1.52,o.z+.72,.52,.12,.56,[.22,.20,.18],vp,rot)}
 if(o.variant===2){drawRot(fx,gy+.13,fz-.82,o.w*.65,.16,1.25,[.38,.26,.16],vp,rot);for(const side of [-1,1])drawRot(fx+side*o.w*.28,gy+.53,fz-.82,.10,.86,.10,[.30,.22,.15],vp,rot)}
+}else if(o.type==='car'){
+ const carYaw=o.rotation||0;
+ const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
+ const paint=[[.56,.12,.09],[.10,.28,.48],[.72,.68,.53],[.16,.18,.20],[.34,.43,.31]][(o.paint||0)%5];
+ for(const axle of [-1.34,1.34])for(const side of [-1,1]){
+  const wheel=point(side*.98,axle);
+  drawRot(wheel[0],gy+.36,wheel[1],.34,.34,.64,[.045,.052,.055],vp,carYaw);
+  drawRot(wheel[0],gy+.36,wheel[1],.17,.20,.34,[.38,.40,.39],vp,carYaw);
+ }
+ drawRot(o.x,gy+.61,o.z,2.32,.52,4.52,paint,vp,carYaw);
+ drawRot(o.x,gy+.93,o.z-1.42,2.18,.34,1.58,paint,vp,carYaw);
+ drawRot(o.x,gy+.93,o.z+1.42,2.18,.34,1.58,paint,vp,carYaw);
+ drawRot(o.x,gy+1.08,o.z-.12,1.72,.48,2.12,[.08,.16,.21],vp,carYaw);
+ drawRot(o.x,gy+1.10,o.z-.12,1.48,.37,1.88,[.14,.31,.38],vp,carYaw);
+ drawRot(o.x,gy+1.37,o.z-.12,1.88,.08,2.25,paint,vp,carYaw);
+ for(const end of [-1,1]){
+  drawRot(o.x,gy+.50,o.z+end*2.30,2.28,.17,.18,[.12,.14,.15],vp,carYaw);
+  for(const side of [-1,1]){
+   const lamp=point(side*.77,end*2.31);
+   drawRot(lamp[0],gy+.74,lamp[1],.36,.16,.075,end<0?[.88,.85,.66]:[.62,.08,.06],vp,carYaw);
+  }
+ }
 }else if(o.type==='rock'){drawSphere(o.x,gy+o.s*.43,o.z,o.s*1.22,o.s*.72,o.s,[.37,.40,.38],vp);drawSphere(o.x-.16*o.s,gy+o.s*.72,o.z+.08*o.s,o.s*.72,o.s*.48,o.s*.7,[.44,.46,.43],vp)}else if(o.type==='crate'){draw(o.x,gy+.58,o.z,1.05,1.05,1.05,[.39,.27,.15],vp);draw(o.x,gy+.58,o.z-.54,.12,.95,.04,[.65,.48,.25],vp);draw(o.x,gy+.58,o.z+.54,.12,.95,.04,[.65,.48,.25],vp)}else if(o.type==='wall')drawRot(o.x,gy+1.5,o.z,3.5,3,.35,[.38,.72,.68],vp,o.rotation||0)}
 for(const l of lootDrops){const gy=terrainY(l.x,l.z);if(l.type==='weapon'){drawGroundWeapon(l.x,gy,l.z,l.weapon?.id||'rifle',vp,-.62+Math.sin(elapsed*1.1+l.x*.17)*.10,l.weapon?.rarity||'common')}else if(l.type==='ammo'){drawRot(l.x,gy+.15,l.z,.78,.28,.58,[.48,.31,.12],vp,.22);drawRot(l.x,gy+.31,l.z,.72,.08,.52,[.72,.51,.22],vp,.22);for(let n=0;n<5;n++){const ax=l.x-.27+n*.135;draw(ax,gy+.43,l.z-.12,.075,.22,.075,[.78,.67,.35],vp);drawSphere(ax,gy+.55,l.z-.12,.055,.07,.055,[.88,.78,.48],vp)}}else{const col=l.type==='medkit'?[.2,.9,.35]:[.2,.65,1];drawRot(l.x,gy+.28,l.z,.58,.48,.48,col,vp,.18);drawSphere(l.x,gy+.58,l.z,.22,.13,.22,[.92,.94,.9],vp);if(l.type==='medkit')drawRot(l.x,gy+.59,l.z,.12,.38,.08,[.88,.12,.12],vp,0)}}
 for(let i=0;i<100;i++){let a=i/100*Math.PI*2;draw(Math.cos(a)*zoneR,.12,Math.sin(a)*zoneR,.32,.28,.32,[.67,1,.34],vp)}
