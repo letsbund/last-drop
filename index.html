@@ -443,27 +443,54 @@ function collidesAt(x,z,radius=PLAYER_RADIUS){
 function movePlayer(dx,dz){const nx=Math.max(-73,Math.min(73,px+dx)),nz=Math.max(-73,Math.min(73,pz+dz));if(!collidesAt(nx,pz))px=nx;if(!collidesAt(px,nz))pz=nz}
 // Spawn bots only on clear, reachable ground. The old random spawn ignored buildings,
 // trees and rocks, so some NPCs could begin embedded inside map geometry.
+const botLoadouts=[
+ {role:'ASSAULT',weaponId:'rifle',weaponClass:'rifle',preferredRange:15,rangeMax:36,moveSpeed:2.05,accuracy:.48,fireInterval:.56,attackDamage:6.5,outfit:[.12,.28,.38]},
+ {role:'RUSHER',weaponId:'smg',weaponClass:'smg',preferredRange:9,rangeMax:22,moveSpeed:2.55,accuracy:.43,fireInterval:.34,attackDamage:3.5,outfit:[.18,.34,.25]},
+ {role:'BREACHER',weaponId:'pump',weaponClass:'shotgun',preferredRange:6.5,rangeMax:15,moveSpeed:2.28,accuracy:.52,fireInterval:.92,attackDamage:8.5,outfit:[.36,.25,.16]},
+ {role:'MARKSMAN',weaponId:'dmr',weaponClass:'sniper',preferredRange:23,rangeMax:48,moveSpeed:1.75,accuracy:.57,fireInterval:1.08,attackDamage:11.5,outfit:[.28,.29,.34]},
+ {role:'FLANKER',weaponId:'tacticalsmg',weaponClass:'smg',preferredRange:11,rangeMax:27,moveSpeed:2.7,accuracy:.42,fireInterval:.38,attackDamage:3.2,outfit:[.38,.22,.18]},
+ {role:'SCOUT',weaponId:'scar',weaponClass:'rifle',preferredRange:18,rangeMax:39,moveSpeed:2.18,accuracy:.49,fireInterval:.62,attackDamage:7,outfit:[.20,.29,.32]}
+];
+function createCombatBot(x,z,index){
+ if(index===0)return{x,z,boss:true,role:'BOSS',weaponId:'heavy',weaponClass:'rifle',hp:1450,maxHp:1450,shield:100,maxShield:100,alive:true,preferredRange:13,rangeMax:42,moveSpeed:2.35,accuracy:.66,fireInterval:.58,attackDamage:10.5,fireTimer:1.1,cd:0,strafeDir:1,strafeTimer:1.3,dodgeTimer:0,dodgeDir:-1,duckTimer:0,duckCooldown:1.5,dashTimer:0,dashCooldown:5.5,muzzleFlash:0,enraged:false,outfit:[.40,.10,.12]};
+ const loadout={...botLoadouts[(index-1)%botLoadouts.length]};
+ return{x,z,...loadout,hp:125,maxHp:125,shield:25,maxShield:25,alive:true,fireTimer:rand(.35,1.1),strafeDir:Math.random()<.5?-1:1,strafeTimer:rand(.65,1.7),dodgeTimer:0,dodgeDir:Math.random()<.5?-1:1,duckTimer:0,duckCooldown:rand(1.2,3.8),dashTimer:0,dashCooldown:0,muzzleFlash:0,enraged:false,cd:0};
+}
+function botLineOfSight(x,z){
+ const dx=px-x,dz=pz-z,d=Math.hypot(dx,dz),steps=Math.max(3,Math.ceil(d/2.1));
+ for(let i=1;i<steps;i++){const t=i/steps;if(collidesAt(x+dx*t,z+dz*t,.12))return false;}
+ return true;
+}
+function moveCombatBot(bot,dx,dz){
+ const ox=bot.x,oz=bot.z;
+ if(!collidesAt(bot.x+dx,bot.z,.4))bot.x+=dx;
+ if(!collidesAt(bot.x,bot.z+dz,.4))bot.z+=dz;
+ if(Math.hypot(bot.x-ox,bot.z-oz)<.001){const side=bot.strafeDir||1,sx=-dz*side,sz=dx*side;if(!collidesAt(bot.x+sx,bot.z,.4))bot.x+=sx;if(!collidesAt(bot.x,bot.z+sz,.4))bot.z+=sz;}
+}
+function updateCombatBot(bot,dt){
+ const dx=px-bot.x,dz=pz-bot.z,d=Math.max(.001,Math.hypot(dx,dz)),nx=dx/d,nz=dz/d,ratio=bot.hp/bot.maxHp;
+ if(bot.boss){bot.enraged=ratio<.42;bot.dashCooldown=Math.max(0,bot.dashCooldown-dt);bot.dashTimer=Math.max(0,bot.dashTimer-dt);if(bot.enraged&&bot.dashCooldown<=0&&bot.dashTimer<=0){bot.dashTimer=.72;bot.dashCooldown=7.8;toast('BOSS ENTRAGED – STURMANGRIFF!');}}
+ bot.strafeTimer-=dt;if(bot.strafeTimer<=0){bot.strafeDir=Math.random()<.5?-1:1;bot.strafeTimer=rand(bot.boss?1:0.8,bot.boss?1.8:2.1);}
+ bot.dodgeTimer=Math.max(0,(bot.dodgeTimer||0)-dt);bot.duckTimer=Math.max(0,(bot.duckTimer||0)-dt);bot.duckCooldown=Math.max(0,(bot.duckCooldown||0)-dt);
+ if(bot.duckCooldown<=0&&d<bot.rangeMax*.92&&Math.random()<dt*(bot.boss?.10:.17)){bot.duckTimer=rand(.48,.82);bot.duckCooldown=rand(2.1,4.2);}
+ let preferred=bot.preferredRange||14,approach=d>preferred+3?1:(d<preferred-2.5?-.72:0),lateral=(bot.strafeDir||1)*(bot.dodgeTimer>0?1.85:.82);
+ if(bot.boss&&bot.dashTimer>0){approach=2.35;lateral*=.35;}else if(bot.boss&&bot.enraged){approach=Math.max(approach,.55);lateral*=1.22;}if(bot.dodgeTimer>0)approach=Math.min(approach,.25);
+ const mag=Math.max(1,Math.hypot(approach,lateral));approach/=mag;lateral/=mag;
+ let speed=(bot.moveSpeed||1.8)*(bot.dodgeTimer>0?1.42:1)*(bot.duckTimer>0?.57:1);if(bot.boss&&bot.enraged)speed*=1.18;
+ moveCombatBot(bot,(nx*approach-nz*lateral)*speed*dt,(nz*approach+nx*lateral)*speed*dt);
+ bot.muzzleFlash=Math.max(0,(bot.muzzleFlash||0)-dt);bot.fireTimer-=dt;
+ if(d<=(bot.rangeMax||30)&&d>.1&&bot.fireTimer<=0&&botLineOfSight(bot.x,bot.z)){
+  const moving=!!(keys.w||keys.a||keys.s||keys.d||keys.shift);let chance=(bot.accuracy||.45)-d/(bot.rangeMax||30)*.16-(moving?.10:0)+(bot.duckTimer>0?.055:0);if(bot.boss)chance+=bot.enraged?.06:.02;chance=Math.max(.18,Math.min(.78,chance));
+  if(Math.random()<chance){const burst=bot.weaponClass==='smg'?2:(bot.weaponClass==='shotgun'&&d<9?1.35:1);const falloff=bot.weaponClass==='shotgun'?Math.max(.45,1-d/(bot.rangeMax||30)*.52):Math.max(.62,1-d/(bot.rangeMax||30)*.22);let damage=(bot.attackDamage||6)*burst*falloff;if(bot.boss&&bot.enraged)damage*=1.22;hurt(damage);}
+  bot.muzzleFlash=.13;bot.fireTimer=(bot.fireInterval||.6)*rand(.84,1.18);
+ }
+}
 function createBotSpawns(){
- bots.length=0;
- const occupied=[];
- for(let i=0;i<12;i++){
-  let spot=null;
-  for(let tries=0;tries<900;tries++){
-   const a=Math.random()*Math.PI*2,r=rand(19,53),x=Math.cos(a)*r,z=Math.sin(a)*r;
-   if(collidesAt(x,z,.72)||Math.hypot(x,z)<16)continue;
-   if(occupied.some(p=>Math.hypot(x-p.x,z-p.z)<5.2))continue;
-   spot={x,z};break;
-  }
-  // Deterministic clear fallback locations if a heavily populated seed exhausts random tries.
-  if(!spot){
-   for(let ring=0;ring<5&&!spot;ring++)for(let j=0;j<32&&!spot;j++){
-    const a=(j/32)*Math.PI*2,x=Math.cos(a)*(56-ring*2),z=Math.sin(a)*(56-ring*2);
-    if(!collidesAt(x,z,.72)&&!occupied.some(p=>Math.hypot(x-p.x,z-p.z)<4.5))spot={x,z};
-   }
-  }
-  if(!spot)continue;
-  occupied.push(spot);
-  bots.push({x:spot.x,z:spot.z,hp:i===0?1000:100,maxHp:i===0?1000:100,boss:i===0,alive:true,cd:rand(1,3)});
+ bots.length=0;const occupied=[];
+ for(let i=0;i<12;i++){let spot=null;
+  for(let tries=0;tries<900;tries++){const a=Math.random()*Math.PI*2,r=rand(19,53),x=Math.cos(a)*r,z=Math.sin(a)*r;if(collidesAt(x,z,.72)||Math.hypot(x,z)<16||occupied.some(p=>Math.hypot(x-p.x,z-p.z)<5.2))continue;spot={x,z};break;}
+  if(!spot){for(let ring=0;ring<5&&!spot;ring++)for(let j=0;j<32&&!spot;j++){const a=j/32*Math.PI*2,x=Math.cos(a)*(56-ring*2),z=Math.sin(a)*(56-ring*2);if(!collidesAt(x,z,.72)&&!occupied.some(p=>Math.hypot(x-p.x,z-p.z)<4.5))spot={x,z};}}
+  if(!spot)continue;occupied.push(spot);bots.push(createCombatBot(spot.x,spot.z,i));
  }
  initialBots=bots.map(b=>({...b}));
 }
