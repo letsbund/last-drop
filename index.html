@@ -69,11 +69,10 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 </div>
 <div id="overlay"><div class="card"><h1>LAST <span>DROP</span></h1><p>Standalone 3D-Battle-Royale-Prototyp. Läuft ohne externe 3D-Bibliothek direkt im Browser.</p><p><b>WASD</b> bewegen · <b>Leertaste</b> springen · <b>Maus</b> zielen · <b>Linksklick</b> schießen<br><b>R</b> nachladen · <b>Shift</b> sprinten · <b>Q</b> Wand bauen · <b>T</b> Wand um 90° drehen</p>
 <div style="display:flex;justify-content:center;gap:18px;align-items:center;flex-wrap:wrap;margin:14px 0;color:#e5edf0;font-size:14px">
-<label>X-Empfindlichkeit <input id="sensX" type="range" min="20" max="200" value="100" style="vertical-align:middle;accent-color:#dcff79"></label>
-<label>Y-Empfindlichkeit <input id="sensY" type="range" min="20" max="200" value="100" style="vertical-align:middle;accent-color:#dcff79"></label>
-<label><input id="invertY" type="checkbox" style="accent-color:#dcff79;vertical-align:middle"> Maus-Y-Achse invertieren <b id="invertYLabel" style="color:#dcff79">Maus-Y: NORMAL</b></label>
+<label>Maus-Empfindlichkeit <input id="sensX" type="range" min="20" max="200" value="100" style="vertical-align:middle;accent-color:#dcff79"></label>
+<small style="color:#dcff79;font-weight:800">Maus rechts = Blick rechts · Maus links = Blick links</small>
 </div>
-<small style="display:block;color:#aabac2;margin-bottom:12px">Fortnite-inspirierte Maussteuerung: X/Y getrennt einstellbar, Y-Invertierung standardmäßig AUS. ESC öffnet die Pause.</small>
+<small style="display:block;color:#aabac2;margin-bottom:12px">Maussteuerung: horizontale Blickrichtung wie in Fortnite. ESC öffnet die Pause.</small>
 <div id="lobbyTools">
 <input id="playerName" maxlength="16" placeholder="Dein Spielername" value="Spieler">
 <button id="createLobby">LOBBY ERSTELLEN</button>
@@ -349,21 +348,19 @@ function updateInteractHint(){const chest=objects.some(o=>o.type==='crate'&&!ope
 function rotateBuild(){buildRotation=(buildRotation+Math.PI/2)%(Math.PI*2);toast('WAND GEDREHT: '+Math.round(buildRotation*180/Math.PI)+'°')}
 function build(){if(builds<=0){toast('KEINE BAUTEILE');return}const distance=3.1,x=px+Math.sin(yaw)*distance,z=pz-Math.cos(yaw)*distance;if(collidesAt(x,z)){toast('HIER IST KEIN PLATZ FÜR DECKUNG');return}objects.push({type:'wall',x,z,rotation:buildRotation});builds--;SFX.build();toast('WAND GEBAUT • '+Math.round(buildRotation*180/Math.PI)+'°')}
 let lookDX=0,lookPitchDelta=0;
-let mouseSensitivityX=1,mouseSensitivityY=1,invertY=false;
+let mouseSensitivityX=1;
 const BASE_LOOK_SENS=.0022;
-const mouseSettingsKey='lastdrop.mouseSettings.v1';
-function updateMouseSettingsLabel(){const e=document.getElementById('invertYLabel');if(e)e.textContent=invertY?'Maus-Y: INVERTIERT':'Maus-Y: NORMAL'}
+const mouseSettingsKey='lastdrop.mouseSettings.v2';
 function applyMouseSettings(save=true){
- const sx=document.getElementById('sensX'),sy=document.getElementById('sensY'),iy=document.getElementById('invertY');
+ const sx=document.getElementById('sensX');
  mouseSensitivityX=Math.max(.2,Math.min(2,Number(sx.value)/100||1));
- mouseSensitivityY=Math.max(.2,Math.min(2,Number(sy.value)/100||1));
- invertY=!!iy.checked;updateMouseSettingsLabel();
- if(save){try{localStorage.setItem(mouseSettingsKey,JSON.stringify({x:sx.value,y:sy.value,invertY}))}catch(_){}}
+ if(save){try{localStorage.setItem(mouseSettingsKey,JSON.stringify({x:sx.value}))}catch(_){}}
 }
-try{const saved=JSON.parse(localStorage.getItem(mouseSettingsKey)||'null');if(saved){if(Number.isFinite(Number(saved.x)))document.getElementById('sensX').value=Math.max(20,Math.min(200,Number(saved.x)));if(Number.isFinite(Number(saved.y)))document.getElementById('sensY').value=Math.max(20,Math.min(200,Number(saved.y)));document.getElementById('invertY').checked=saved.invertY===true}}catch(_){}
+try{
+ const saved=JSON.parse(localStorage.getItem(mouseSettingsKey)||'null');
+ if(saved&&Number.isFinite(Number(saved.x)))document.getElementById('sensX').value=Math.max(20,Math.min(200,Number(saved.x)));
+}catch(_){}
 document.getElementById('sensX').addEventListener('input',()=>applyMouseSettings());
-document.getElementById('sensY').addEventListener('input',()=>applyMouseSettings());
-document.getElementById('invertY').addEventListener('change',()=>{applyMouseSettings();toast(invertY?'Maus-Y-Achse invertiert':'Maus-Y-Achse normal')});
 applyMouseSettings(false);
 function requestGamePointerLock(){
  // Call synchronously from a real user click. Try raw input first, then standard lock
@@ -423,7 +420,7 @@ document.addEventListener('mousemove',e=>{
  // inverted mode adds dy. Read the checkbox live to avoid stale settings.
  const invertNow=!!document.getElementById('invertY')?.checked;
  lookDX+=dx*BASE_LOOK_SENS*mouseSensitivityX;
- lookPitchDelta+=dy*BASE_LOOK_SENS*mouseSensitivityY*(invertNow?1:-1);
+ lookPitchDelta-=dy*BASE_LOOK_SENS;
 });
 canvas.addEventListener('mousedown',e=>{
  if(!started||e.button!==0)return;
@@ -511,7 +508,7 @@ for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.
 }
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;
  if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;SFX.land();}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
- yaw-=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch+lookPitchDelta));lookDX=0;lookPitchDelta=0;
+ yaw+=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch+lookPitchDelta));lookDX=0;lookPitchDelta=0;
  if(shotCooldown>0)shotCooldown=Math.max(0,shotCooldown-dt);if(reload>0){reload-=dt;if(reload<=0){const w=inventory[activeSlot];if(w){const n=Math.min(w.mag-w.ammo,w.reserve);w.ammo+=n;w.reserve-=n;toast('MAGAZIN VOLL')}hud()}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){const botSpeed=b.boss?1.05:1.65,stepX=x/d*botSpeed*dt,stepZ=z/d*botSpeed*dt;const nx=b.x+stepX,nz=b.z+stepZ;if(!collidesAt(nx,b.z,.42))b.x=nx;if(!collidesAt(b.x,nz,.42))b.z=nz}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<(b.boss?.62:.42))hurt(b.boss?rand(11,19):rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}updateInteractHint();render();drawMinimap();requestAnimationFrame(tick)}
 hud();requestAnimationFrame(tick);
 })();
