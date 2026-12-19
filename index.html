@@ -292,7 +292,7 @@ function hud(){document.getElementById('hp').textContent=Math.ceil(hp);document.
 function hurt(n){SFX.hurt();let s=Math.min(shield,n);shield-=s;hp=Math.max(0,hp-(n-s));hud();if(hp<=0)finish(false)}
 function pauseGame(){
  if(!gameHasStarted||!started)return;
- started=false;keys={};lookDX=0;lookDY=0;
+ started=false;keys={};lookDX=0;lookPitchDelta=0;
  if(document.pointerLockElement===canvas)document.exitPointerLock?.();
  overlay.style.display='grid';
  overlay.innerHTML=`<div class="card"><h1>PAUSE <span>MENÜ</span></h1><p>Dein Match ist pausiert.</p><p><b>ESC</b> zum Fortsetzen</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="resume">WEITERSPIELEN</button><button id="pauseRestart" style="background:#263b45;color:white;box-shadow:none">NEUES MATCH</button></div><div style="margin-top:16px;font-weight:800;letter-spacing:1px;font-size:12px;color:#dcff79">AUDIO-EINSTELLUNGEN</div><div id="pauseAudioSlot"></div></div>`;
@@ -307,7 +307,7 @@ function resumeGame(){
  toast('');
 }
 function finish(win){
- started=false;keys={};lookDX=0;lookDY=0;
+ started=false;keys={};lookDX=0;lookPitchDelta=0;
  if(document.pointerLockElement===canvas)document.exitPointerLock?.();
  overlay.style.display='grid';
  overlay.innerHTML=`<div class="card"><h1>${win?'VICTORY <span>ROYALE</span>':'GAME <span>OVER</span>'}</h1><p>Eliminierungen: <b>${kills}</b></p><button id="replay">NOCHMAL SPIELEN</button></div>`;
@@ -319,7 +319,7 @@ function startNewMatch(){
  objects.splice(0,objects.length,...initialObjects.map(o=>({...o})));
  bots.splice(0,bots.length,...initialBots.map(b=>({...b})));
  px=0;pz=0;yaw=0;pitch=0;hp=100;shield=50;ammo=30;kills=0;elapsed=0;zoneR=48;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
- reload=0;inventory=[{...weaponDefs[0]},null,null,null,null];activeSlot=0;shotCooldown=0;medkits=1;shieldPotions=1;lootDrops=[];openedChests.clear();builds=6;keys={};lookDX=0;lookDY=0;fire=false;jumpHeight=0;jumpVelocity=0;grounded=true;
+ reload=0;inventory=[{...weaponDefs[0]},null,null,null,null];activeSlot=0;shotCooldown=0;medkits=1;shieldPotions=1;lootDrops=[];openedChests.clear();builds=6;keys={};lookDX=0;lookPitchDelta=0;fire=false;jumpHeight=0;jumpVelocity=0;grounded=true;
  hud();
  document.getElementById('hud').appendChild(document.getElementById('audioPanel'));document.getElementById('audioPanel').style.display='none';overlay.classList.remove('pause-open');overlay.style.display='none';
  started=true;gameHasStarted=true;last=performance.now();
@@ -346,7 +346,7 @@ function useMedkit(){if(medkits>0&&hp<100){medkits--;hp=Math.min(100,hp+55);SFX.
 function useShield(){if(shieldPotions>0&&shield<100){shieldPotions--;shield=Math.min(100,shield+50);SFX.pickup();toast('SCHILD AUFGELADEN');hud()}else toast('KEIN SCHILDTRANK / SCHILD VOLL')}
 function updateInteractHint(){const chest=objects.some(o=>o.type==='crate'&&!openedChests.has(o)&&Math.hypot(o.x-px,o.z-pz)<3.2),drop=lootDrops.some(l=>Math.hypot(l.x-px,l.z-pz)<2.6),e=document.getElementById('lootHint');e.style.display=started&&(chest||drop)?'block':'none';e.textContent=chest?'E – TRUHE ÖFFNEN':'E – LOOT AUFHEBEN'}
 function build(){if(builds<=0){toast('KEINE BAUTEILE');return}let x=px+Math.sin(yaw)*3,z=pz-Math.cos(yaw)*3;if(collidesAt(x,z)){toast('HIER IST KEIN PLATZ FÜR DECKUNG');return}objects.push({type:'wall',x,z});builds--;SFX.build();toast('DECKUNG GEBAUT')}
-let lookDX=0,lookDY=0;
+let lookDX=0,lookPitchDelta=0;
 let mouseSensitivityX=1,mouseSensitivityY=1,invertY=false;
 const BASE_LOOK_SENS=.0022;
 const mouseSettingsKey='lastdrop.mouseSettings.v1';
@@ -402,7 +402,7 @@ document.getElementById('hostStart').addEventListener('click',()=>{if(netRole===
 document.getElementById('copyInvite').addEventListener('click',async()=>{const v=document.getElementById('inviteLink').value;try{await navigator.clipboard.writeText(v);lobbyStatus('Einladungslink kopiert!')}catch(_){document.getElementById('inviteLink').select();lobbyStatus('Link markieren und kopieren.')}});
 const joinFromUrl=new URLSearchParams(location.search).get('join');if(joinFromUrl){document.getElementById('joinCode').value=joinFromUrl;lobbyStatus('Einladungslink erkannt. Klicke auf LOBBY BEITRETEN.')}
 document.getElementById('start').onclick=()=>{
- closeNetwork();applyMouseSettings();applyMouseSettings();initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+ closeNetwork();applyMouseSettings();initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
  // Request pointer lock while still inside the Start button's user gesture.
  requestGamePointerLock();
  overlay.style.display='none';started=true;gameHasStarted=true;canvas.focus();last=performance.now();
@@ -416,8 +416,12 @@ document.addEventListener('mousemove',e=>{
  if(!locked && e.target!==canvas)return;
  const dx=Number.isFinite(e.movementX)?e.movementX:0;
  const dy=Number.isFinite(e.movementY)?e.movementY:0;
+ // Browser movementY is positive when the mouse moves DOWN.
+ // In this game positive pitch points UP, so normal mode subtracts dy;
+ // inverted mode adds dy. Read the checkbox live to avoid stale settings.
+ const invertNow=!!document.getElementById('invertY')?.checked;
  lookDX+=dx*BASE_LOOK_SENS*mouseSensitivityX;
- lookDY+=dy*BASE_LOOK_SENS*mouseSensitivityY*(invertY?-1:1);
+ lookPitchDelta+=dy*BASE_LOOK_SENS*mouseSensitivityY*(invertNow?1:-1);
 });
 canvas.addEventListener('mousedown',e=>{
  if(!started||e.button!==0)return;
@@ -456,7 +460,7 @@ document.addEventListener('keydown',e=>{
  if(k==='q')build();if(k==='e')interact();if(k==='h')useMedkit();if(k==='j')useShield();if(['1','2','3','4','5'].includes(k))switchWeapon(Number(k)-1);
 });
 document.addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-addEventListener('blur',()=>{keys={};lookDX=0;lookDY=0});
+addEventListener('blur',()=>{keys={};lookDX=0;lookPitchDelta=0});
 document.getElementById('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;document.getElementById('soundToggle').textContent=soundOn?'♪ SOUND: AN':'♪ SOUND: AUS';initAudio();if(masterGain)masterGain.gain.setTargetAtTime(soundOn?Number(document.getElementById('volume').value)/100:0,audioCtx.currentTime,.035);if(soundOn)SFX.pickup()});
 document.getElementById('volume').addEventListener('input',e=>{initAudio();if(masterGain)masterGain.gain.setTargetAtTime(soundOn?Number(e.target.value)/100:0,audioCtx.currentTime,.025)});
 document.getElementById('testSound').addEventListener('click',()=>{initAudio();SFX.zoneStart();setTimeout(()=>SFX.zoneExit(),1050);setTimeout(()=>SFX.zoneDamage(),2150);setTimeout(()=>SFX.zoneEnter(),2850);setTimeout(()=>SFX.shot(),3550);setTimeout(()=>SFX.reload(),3950);});
@@ -505,7 +509,7 @@ for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.
 }
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;
  if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;SFX.land();}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
- yaw-=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch-lookDY));lookDX=0;lookDY=0;
+ yaw-=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch+lookPitchDelta));lookDX=0;lookPitchDelta=0;
  if(shotCooldown>0)shotCooldown=Math.max(0,shotCooldown-dt);if(reload>0){reload-=dt;if(reload<=0){const w=inventory[activeSlot];if(w){const n=Math.min(w.mag-w.ammo,w.reserve);w.ammo+=n;w.reserve-=n;toast('MAGAZIN VOLL')}hud()}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){const botSpeed=b.boss?1.05:1.65,stepX=x/d*botSpeed*dt,stepZ=z/d*botSpeed*dt;const nx=b.x+stepX,nz=b.z+stepZ;if(!collidesAt(nx,b.z,.42))b.x=nx;if(!collidesAt(b.x,nz,.42))b.z=nz}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<(b.boss?.62:.42))hurt(b.boss?rand(11,19):rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}updateInteractHint();render();drawMinimap();requestAnimationFrame(tick)}
 hud();requestAnimationFrame(tick);
 })();
