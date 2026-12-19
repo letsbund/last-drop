@@ -77,8 +77,22 @@ async function newGamePage(label) {
 try {
   const guestPage = await newGamePage('guest/battle');
   await guestPage.locator('#guestDisplayName').fill('SmokePlayer');
+  const authBefore = await guestPage.locator('#authStatus').textContent();
   await guestPage.locator('#guestSignInButton').click();
-  await guestPage.waitForFunction(() => getComputedStyle(document.getElementById('accountProfileView')).display !== 'none', null, { timeout: 5000 });
+  try {
+    await guestPage.waitForFunction(() => getComputedStyle(document.getElementById('accountProfileView')).display !== 'none', null, { timeout: 5000 });
+  } catch (error) {
+    const diagnostic = await guestPage.evaluate(() => ({
+      authStatus: document.getElementById('authStatus')?.textContent,
+      guestButtonText: document.getElementById('guestSignInButton')?.textContent,
+      guestButtonDisabled: document.getElementById('guestSignInButton')?.disabled,
+      guestViewDisplay: getComputedStyle(document.getElementById('accountGuestView')).display,
+      profileViewDisplay: getComputedStyle(document.getElementById('accountProfileView')).display,
+      renderError: document.getElementById('renderError')?.textContent
+    }));
+    console.error('GUEST LOGIN DIAGNOSTIC', JSON.stringify({ authBefore, diagnostic, pageErrors, failures }));
+    throw error;
+  }
   await guestPage.locator('#start').click();
   await guestPage.waitForFunction(() => getComputedStyle(document.getElementById('overlay')).display === 'none', null, { timeout: 5000 });
   await guestPage.waitForTimeout(900);
