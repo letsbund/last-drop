@@ -27,7 +27,7 @@ canvas{display:block;width:100%;height:100%;cursor:none;background:linear-gradie
 #gunview .body{fill:url(#gold)}#gunview .dark{fill:#17232a}#gunview .edge{fill:#d9b84f}#gunview .glow{fill:#8affd5}#gunview .weaponModel{display:none}#gunview.weapon-model>path:not(#hand),#gunview.weapon-model>g:not(#muzzleflash):not(.weaponModel),#gunview.weapon-model>circle{display:none}#gunview.weapon-model .weaponModel.activeWeaponModel{display:inline}
 @media(max-width:650px){#gunview{width:39vw;right:1%;bottom:15%}}
 #soundToggle{position:absolute;left:12px;bottom:12px;pointer-events:auto;background:#10202bd9;color:#fff;border:1px solid #ffffff44;border-radius:9px;padding:8px 11px;font-size:12px}#toast{position:absolute;top:23%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:900;color:#e3ff8c}
-#overlay{position:fixed;inset:0;z-index:3;display:grid;place-items:center;background:linear-gradient(130deg,#08131bea,#172b36e8);padding:18px;text-align:center}
+#overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:linear-gradient(130deg,#08131bea,#172b36e8);padding:18px;text-align:center;pointer-events:auto;isolation:isolate}#overlay .card,#overlay button,#overlay input,#overlay label{pointer-events:auto;position:relative;z-index:1}#overlay button{touch-action:manipulation}
 .card{max-width:560px;background:#10202bea;border:1px solid #ffffff35;border-radius:20px;padding:28px;box-shadow:0 18px 70px #0009}
 h1{font-size:clamp(38px,8vw,64px);line-height:.95;margin:0 0 12px;letter-spacing:-2px}h1 span{color:#dcff79}
 p{color:#c6d3d8;line-height:1.5}button{border:0;border-radius:11px;background:#dcff79;color:#142018;font-weight:900;font-size:16px;padding:13px 22px;cursor:pointer}
@@ -119,7 +119,7 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 </div>
 <div id="lobbyStatus">Erstelle eine Lobby und teile den Einladungslink mit deinen Freunden.</div>
 <div id="inviteBox"><b>DEIN EINLADUNGSLINK</b><input id="inviteLink" readonly><button id="copyInvite" style="margin-top:8px;width:100%">LINK KOPIEREN</button><div id="peerCount">1 Spieler in der Lobby</div><button id="hostStart" style="margin-top:10px;width:100%">MATCH STARTEN</button></div>
-<button id="start" style="margin-top:8px;background:#344b58;color:#fff;box-shadow:none">SOLO SPIELEN</button></div></div>
+<button id="start" type="button" onclick="window.startSoloNow&&window.startSoloNow()" style="margin-top:8px;background:#344b58;color:#fff;box-shadow:none;pointer-events:auto;position:relative;z-index:2">SOLO SPIELEN</button></div></div>
 <script src="https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script>
 (()=>{
@@ -534,13 +534,13 @@ document.getElementById('joinLobby').addEventListener('click',joinLobby);
 document.getElementById('hostStart').addEventListener('click',()=>{if(netRole==='host')startMultiplayerMatch()});
 document.getElementById('copyInvite').addEventListener('click',async()=>{const v=document.getElementById('inviteLink').value;try{await navigator.clipboard.writeText(v);lobbyStatus('Einladungslink kopiert!')}catch(_){document.getElementById('inviteLink').select();lobbyStatus('Link markieren und kopieren.')}});
 const joinFromUrl=new URLSearchParams(location.search).get('join');if(joinFromUrl){document.getElementById('joinCode').value=joinFromUrl;lobbyStatus('Einladungslink erkannt. Klicke auf LOBBY BEITRETEN.')}
-document.getElementById('start').addEventListener('click',e=>{
- e.preventDefault();
+window.startSoloNow=()=>{
  try{closeNetwork()}catch(err){console.warn('Solo network cleanup skipped',err)}
  const errorBox=document.getElementById('renderError');if(errorBox)errorBox.style.display='none';
  startNewMatch();
  toast('SOLO-MATCH GESTARTET');
-});
+};
+document.getElementById('start').addEventListener('click',e=>{e.preventDefault();window.startSoloNow()});
 // With pointer lock, movementX/Y are unbounded relative deltas: this is what enables
 // continuous 360-degree aiming. Without lock, accept movement only over the canvas as fallback.
 document.addEventListener('mousemove',e=>{
