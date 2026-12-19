@@ -258,6 +258,8 @@ function collidesAt(x,z){
  if(x<-73+PLAYER_RADIUS||x>73-PLAYER_RADIUS||z<-73+PLAYER_RADIUS||z>73-PLAYER_RADIUS)return true;
  if(circleRectHit(x,z,28,-37,11.5,9,PLAYER_RADIUS))return true;
  if(circleRectHit(x,z,-18,-48,1.45,1.45,PLAYER_RADIUS))return true;
+ // Decorative boulders placed by the terrain renderer are solid too.
+ for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r;if(Math.hypot(x-bx,z-bz)<.82+PLAYER_RADIUS)return true}
  for(const o of objects){
   if(o.type==='tree'){if(Math.hypot(x-o.x,z-o.z)<.88+PLAYER_RADIUS)return true}
   else if(o.type==='house'){if(circleRectHit(x,z,o.x,o.z,o.w*.5,2,PLAYER_RADIUS+.04))return true}
