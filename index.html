@@ -417,8 +417,6 @@ document.addEventListener('mousemove',e=>{
  const dy=Number.isFinite(e.movementY)?e.movementY:0;
  // Browser movementY is positive when the mouse moves DOWN.
  // In this game positive pitch points UP, so normal mode subtracts dy;
- // inverted mode adds dy. Read the checkbox live to avoid stale settings.
- const invertNow=!!document.getElementById('invertY')?.checked;
  lookDX+=dx*BASE_LOOK_SENS*mouseSensitivityX;
  lookPitchDelta-=dy*BASE_LOOK_SENS;
 });
