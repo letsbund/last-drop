@@ -815,7 +815,7 @@ function drawWeaponCylinder(x,y,z,diameter,length,color,vp,angle){drawWeaponMesh
 // first-person weapon models above. Each filled SVG part is triangulated and
 // extruded, so the floor pickup is a real low-poly 3D object, not a billboard.
 function parseWeaponSvgPath(d){
- const tokens=d.match(/[MLQZmlqz]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[];
+ const tokens=d.match(/[MLQZmlqz]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)||[];
  const points=[];let i=0,cmd='',current={x:0,y:0},startPoint=null;
  const number=()=>Number(tokens[i++]);
  while(i<tokens.length){
@@ -845,7 +845,7 @@ function weaponSvgColor(value){
  const v=String(value||'').trim();
  if(!v||v==='none')return null;
  if(v.includes('url('))return [.72,.47,.16];
- const rgb=v.match(/rgba?\\(([^)]+)\\)/i);
+ const rgb=v.match(/rgba?\(([^)]+)\)/i);
  if(rgb){const n=rgb[1].split(',').slice(0,3).map(Number);if(n.length===3&&n.every(Number.isFinite))return n.map(x=>Math.max(0,Math.min(255,x))/255)}
  const hex=v.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
  if(hex){let h=hex[1];if(h.length===3)h=h.split('').map(x=>x+x).join('');return [0,2,4].map(i=>parseInt(h.slice(i,i+2),16)/255)}
