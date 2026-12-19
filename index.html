@@ -451,19 +451,18 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
 function render(){let aspect=canvas.width/canvas.height,eye=[px,terrainY(px,pz)+1.7+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),vp=matMul(perspective(1.08,aspect,.1,180),look(eye,center));
 gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-draw(0,-.72,0,150,1.2,150,[.29,.52,.25],vp);
-for(let x=-70;x<=70;x+=8)for(let z=-70;z<=70;z+=8){let v=((Math.floor(x/8)*13+Math.floor(z/8)*7)%5+5)%5;if(v===0)draw(x,-.105,z,7.85,.035,7.85,[.34,.59,.27],vp);else if(v===2)draw(x,-.11,z,7.85,.025,7.85,[.27,.49,.23],vp)}
+drawTerrain(vp);
 for(let i=0;i<24;i++){let a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,terrainY(x,z)+.35,z,1.1,.7,1.25,[.43,.48,.43],vp)}
 // CLEAR LANDMARKS: paved road, dashed markings, lake, shoreline and a lookout tower visible from spawn.
 draw(0,terrainY(0,-38)+.06,-38,7.2,.09,84,[.16,.19,.20],vp);draw(-4.05,terrainY(-4,-38)+.08,-38,.55,.055,84,[.58,.48,.31],vp);draw(4.05,terrainY(4,-38)+.08,-38,.55,.055,84,[.58,.48,.31],vp);
 for(let z=-4;z>-79;z-=7)draw(0,terrainY(0,z)+.12,z,.16,.025,3.2,[.88,.84,.63],vp);
-drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);
+drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);for(let i=0;i<48;i++){const a=i*Math.PI*2/48,x=28+Math.cos(a)*13.05,z=-37+Math.sin(a)*10.65;drawRot(x,terrainY(x,z)+.035,z,.95,.055,.72,[.66,.59,.39],vp,-a)}
 const towerY=terrainY(-18,-48);draw(-18,towerY+3,-48,2.4,6,2.4,[.38,.34,.27],vp);draw(-18,towerY+6.2,-48,4.2,.8,4.2,[.25,.23,.20],vp);draw(-18,towerY+8.2,-48,1.1,3.5,1.1,[.28,.30,.29],vp);draw(-18,towerY+10.2,-48,2.2,.35,2.2,[.78,.65,.34],vp);
 for(let o of objects){const gy=terrainY(o.x,o.z);if(o.type==='tree'){const sc=o.scale||1;drawSphere(o.x,gy+.08,o.z,1.05*sc,.12,1.05*sc,[.10,.18,.11],vp);draw(o.x,gy+1.05*sc,o.z,.34*sc,2.1*sc,.34*sc,[.29,.17,.10],vp);drawSphere(o.x,gy+2.55*sc,o.z,1.48*sc,1.72*sc,1.42*sc,[.10,.34,.15],vp);drawSphere(o.x-.72*sc,gy+2.72*sc,o.z+.12,.92*sc,1.12*sc,.94*sc,[.12,.40,.17],vp);drawSphere(o.x+.72*sc,gy+3.02*sc,o.z-.08,.88*sc,1.18*sc,.9*sc,[.14,.43,.18],vp);drawSphere(o.x+.08,gy+3.72*sc,o.z+.08,.72*sc,.92*sc,.76*sc,[.18,.47,.20],vp)}else if(o.type==='house'){const rot=o.rotation||0,base=o.variant===1?[.72,.60,.43]:o.variant===2?[.55,.59,.58]:o.variant===3?[.72,.48,.34]:[.68,.56,.40],roof=o.variant===2?[.22,.27,.31]:o.variant===3?[.26,.31,.36]:o.variant===1?[.35,.20,.13]:[.43,.18,.14];drawRot(o.x,gy+o.h/2,o.z,o.w,o.h,o.depth||4.0,base,vp,rot);
-const roofY=gy+o.h+.32,half=(o.w+1.05)*.36,dep=(o.depth||4)+.55,tilt=o.variant===1?.48:.61;
-drawRoofPanel(o.x-half*.5,roofY,o.z,(o.w+1.05)*.76,.16,dep,roof,vp,rot,-tilt);
+const roofY=gy+o.h+.72,half=(o.w+1.05)*.29,dep=(o.depth||4)+.55,tilt=o.variant===1?.48:.61;
+drawRoofPanel(o.x-half*.5,roofY,o.z,(o.w+1.05)*.58,.16,dep,roof,vp,rot,-tilt);
 drawRoofPanel(o.x+half*.5,roofY,o.z,(o.w+1.05)*.76,.16,dep,roof,vp,rot,tilt);
-drawRot(o.x,roofY+.62,o.z,.15,.12,dep+.1,roof,vp,rot);
+drawRot(o.x,roofY+.43,o.z,.15,.12,dep+.1,roof,vp,rot);
 const fx=o.x+Math.sin(rot)*((o.depth||4)*.5+.04),fz=o.z-Math.cos(rot)*((o.depth||4)*.5+.04);
 drawRot(fx-o.w*.23,gy+o.h*.62,fz,.72,.78,.07,[.15,.48,.66],vp,rot);drawRot(fx+o.w*.23,gy+o.h*.62,fz,.72,.78,.07,[.15,.48,.66],vp,rot);
 drawRot(fx,gy+o.h*.29,fz-.055,.72,1.12,.13,[.22,.13,.09],vp,rot);
