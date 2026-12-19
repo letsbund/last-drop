@@ -11,7 +11,7 @@ canvas{display:block;width:100%;height:100%;cursor:none;background:linear-gradie
 .bar{height:8px;width:175px;background:#1a2931;border-radius:8px;margin:4px 0 7px;overflow:hidden}.fill{height:100%;background:#83e76b}
 #shield{background:#52baff}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:23px}
 #hint{position:absolute;right:12px;bottom:12px;text-align:right;font-size:12px;line-height:1.6}
-#gunview{position:fixed;right:5.5%;bottom:5%;width:min(440px,43vw);height:auto;pointer-events:none;filter:drop-shadow(0 13px 13px #000c);transform:rotate(-5deg);transform-origin:72% 75%;z-index:2}
+#gunview{position:fixed;right:5.5%;bottom:5%;width:min(440px,43vw);height:auto;pointer-events:none;filter:drop-shadow(0 13px 13px #000c);transform:translateY(calc(var(--jump-offset, 0px))) rotate(-5deg);transform-origin:72% 75%;z-index:2}
 #gunview.recoil{animation:gunKick .11s ease-out}
 @keyframes gunKick{0%{transform:translate(0,0) rotate(-5deg)}45%{transform:translate(-9px,17px) rotate(-8deg)}100%{transform:translate(0,0) rotate(-5deg)}}
 #muzzleflash{opacity:0;transform-origin:center;filter:drop-shadow(0 0 14px #ffe58a)}
@@ -184,7 +184,7 @@ function resumeGame(){
  if(!gameHasStarted||started)return;
  overlay.style.display='none';started=true;last=performance.now();keys={};canvas.focus();
  if(canvas.requestPointerLock){try{const r=canvas.requestPointerLock();if(r&&typeof r.catch==='function')r.catch(()=>{});}catch(_){}}
- toast('Weiter geht’s • ESC öffnet die Pause');
+ toast('');
 }
 function finish(win){
  started=false;keys={};lookDX=0;lookDY=0;
@@ -282,12 +282,9 @@ canvas.addEventListener('mousedown',e=>{
  shoot();
 });
 document.addEventListener('pointerlockchange',()=>{
- if(document.pointerLockElement===canvas){
-   if(started)toast('Maus-Look aktiv • ESC öffnet die Pause');
-   return;
- }
- // Browsers reserve the first Escape press to release Pointer Lock.
- // Convert that unlock event into the game's pause action.
+ if(document.pointerLockElement===canvas)return;
+ // The browser releases pointer lock on Escape. Pause silently; never show a
+ // separate "mouse released" message. Resume button requests lock on user click.
  if(started&&gameHasStarted)pauseGame();
 });
 document.addEventListener('pointerlockerror',()=>{
@@ -296,6 +293,10 @@ document.addEventListener('pointerlockerror',()=>{
 canvas.addEventListener('contextmenu',e=>{if(started)e.preventDefault()});
 document.addEventListener('keydown',e=>{
  const k=e.key.toLowerCase();
+ if(e.code==='Space'){
+   e.preventDefault();
+   if(started&&!e.repeat&&grounded){jumpVelocity=9.0;grounded=false;}
+ }
  if(k==='escape'&&gameHasStarted){
    e.preventDefault();
    // If locked, the browser's unlock gesture triggers pointerlockchange -> pauseGame().
@@ -305,9 +306,6 @@ document.addEventListener('keydown',e=>{
  }
  if(!started)return;
  if(['w','a','s','d',' ','space','arrowup','arrowdown','arrowleft','arrowright','shift'].includes(k))e.preventDefault();
- if(k===' '||k==='space'){
-   if(grounded){jumpVelocity=7.2;grounded=false;}
- }
  keys[k]=true;
  if(k==='r')reloadGun();
  if(k==='q')build();
@@ -329,7 +327,7 @@ for(let bot of bots)if(bot.alive){draw(bot.x,.8,bot.z,.9,1.6,.65,[.10,.38,.82],v
 draw(px+Math.sin(yaw)*.55,.95,pz-Math.cos(yaw)*.55,.16,.16,.9,[.12,.14,.15],vp);
 }
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){elapsed+=dt;
- if(!grounded){jumpVelocity-=20*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;}}
+ if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
  yaw-=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch-lookDY));lookDX=0;lookDY=0;
  if(reload>0){reload-=dt;if(reload<=0){ammo=30;toast('MAGAZIN VOLL')}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;px=Math.max(-73,Math.min(73,px+dx));pz=Math.max(-73,Math.min(73,pz+dz));for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){b.x+=x/d*1.65*dt;b.z+=z/d*1.65*dt}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<.42)hurt(rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(Math.hypot(px,pz)>zoneR)hurt(dt*5)}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT';hud()}render();requestAnimationFrame(tick)}
 hud();requestAnimationFrame(tick);
