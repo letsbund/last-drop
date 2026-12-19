@@ -259,7 +259,7 @@ placeBatch(18,(x,z)=>({type:'crate',x,z}),.95,62,1);
 let bots=[],initialBots=[];
 const initialObjects=objects.map(o=>({...o}));
 let buildRotation=0;
-let px=0,pz=0,yaw=0,pitch=0,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=48,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false;
+let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=48,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false;
 const weaponDefs=[
  {id:'rifle',name:'STURMGEWEHR',short:'AR',class:'rifle',damage:30,rate:.105,mag:30,reserve:120,reloadTime:1.55,rarity:'common',ammoType:'medium'},
  {id:'pump',name:'PUMPGUN',short:'PUMP',class:'shotgun',damage:17,pellets:10,spread:.085,rate:.88,mag:5,reserve:25,reloadTime:2.05,rarity:'rare',ammoType:'shells'},
@@ -403,7 +403,7 @@ function startNewMatch(){
  // Reset the existing game state in-place; no page reload or lost event handlers.
  objects.splice(0,objects.length,...initialObjects.map(o=>({...o})));
  bots.splice(0,bots.length,...initialBots.map(b=>({...b})));
- px=0;pz=0;yaw=0;pitch=0;hp=100;shield=50;ammo=30;kills=0;killBoostLevel=0;killBoostTimer=0;elapsed=0;zoneR=48;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
+ px=0;pz=0;yaw=0;pitch=-.20;hp=100;shield=50;ammo=30;kills=0;killBoostLevel=0;killBoostTimer=0;elapsed=0;zoneR=48;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
  reload=0;buildRotation=0;inventory=[makeWeapon(weaponDefs[0]),null,null,null,null];activeSlot=0;shotCooldown=0;medkits=1;shieldPotions=1;lootDrops=[];openedChests.clear();builds=6;keys={};lookDX=0;lookPitchDelta=0;fire=false;jumpHeight=0;jumpVelocity=0;grounded=true;
  hud();
  document.getElementById('hud').appendChild(document.getElementById('audioPanel'));document.getElementById('audioPanel').style.display='none';overlay.classList.remove('pause-open');overlay.style.display='none';
