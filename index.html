@@ -338,22 +338,37 @@ function norm(v){let l=Math.hypot(...v)||1;return v.map(x=>x/l)}function cross(a
 function buildRoadMesh(paths,kind){
  const positions=[],normals=[];
  function addQuad(a,b,c,d){for(const p of [a,b,c,a,c,d]){positions.push(p[0],p[1],p[2]);normals.push(0,1,0)}}
- for(const path of paths)for(let seg=1;seg<path.points.length;seg++){
-  const a=path.points[seg-1],b=path.points[seg],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1,nx=-dz/len,nz=dx/len;
+ for(let pathIndex=0;pathIndex<paths.length;pathIndex++){
+  const path=paths[pathIndex],pts=path.points;
   if(kind==='markings'&&!path.markings)continue;
-  if(kind==='markings'){
-   for(let d=0;d<len;d+=8.2){
-    const t0=d/len,t1=Math.min(len,d+3.1)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1];
-    const l0=[c0[0]+nx*.07,c0[1]+nz*.07],r0=[c0[0]-nx*.07,c0[1]-nz*.07],l1=[c1[0]+nx*.07,c1[1]+nz*.07],r1=[c1[0]-nx*.07,c1[1]-nz*.07];
-    addQuad([l0[0],terrainY(l0[0],l0[1])+.19,l0[1]],[r0[0],terrainY(r0[0],r0[1])+.19,r0[1]],[r1[0],terrainY(r1[0],r1[1])+.19,r1[1]],[l1[0],terrainY(l1[0],l1[1])+.19,l1[1]]);
-   }
-   continue;
+  const half=(path.width+(kind==='shoulder'?.85:0))*.5,left=[],right=[];
+  for(let i=0;i<pts.length;i++){
+   const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
+   let n1,n2;
+   if(i===0){const dx=next[0]-p[0],dz=next[1]-p[1],len=Math.hypot(dx,dz)||1;n1=[-dz/len,dx/len];n2=n1}
+   else if(i===pts.length-1){const dx=p[0]-prev[0],dz=p[1]-prev[1],len=Math.hypot(dx,dz)||1;n1=[-dz/len,dx/len];n2=n1}
+   else{const ax=p[0]-prev[0],az=p[1]-prev[1],al=Math.hypot(ax,az)||1,bx=next[0]-p[0],bz=next[1]-p[1],bl=Math.hypot(bx,bz)||1;n1=[-az/al,ax/al];n2=[-bz/bl,bx/bl]}
+   let mx=n1[0]+n2[0],mz=n1[1]+n2[1],ml=Math.hypot(mx,mz);
+   if(ml<.0001){mx=n2[0];mz=n2[1];ml=1}
+   mx/=ml;mz/=ml;
+   const denom=Math.max(.35,Math.abs(mx*n2[0]+mz*n2[1])),miter=Math.min(half*2.2,half/denom);
+   left.push([p[0]+mx*miter,p[1]+mz*miter]);right.push([p[0]-mx*miter,p[1]-mz*miter]);
   }
-  const half=(path.width+(kind==='shoulder'?.85:0))*.5,steps=Math.max(1,Math.ceil(len/3.5));
-  for(let n=0;n<steps;n++){
-   const t0=n/steps,t1=(n+1)/steps,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1];
-   const l0=[c0[0]+nx*half,c0[1]+nz*half],r0=[c0[0]-nx*half,c0[1]-nz*half],l1=[c1[0]+nx*half,c1[1]+nz*half],r1=[c1[0]-nx*half,c1[1]-nz*half];
-   addQuad([l0[0],terrainY(l0[0],l0[1])+.085,l0[1]],[r0[0],terrainY(r0[0],r0[1])+.085,r0[1]],[r1[0],terrainY(r1[0],r1[1])+.085,r1[1]],[l1[0],terrainY(l1[0],l1[1])+.085,l1[1]]);
+  for(let seg=0;seg<pts.length-1;seg++){
+   const a=pts[seg],b=pts[seg+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
+   if(kind==='markings'){
+    for(let d=0;d<len;d+=8.2){
+     const t0=d/len,t1=Math.min(len,d+3.1)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.205+pathIndex*.0008;
+     const l0=[c0[0]-.07*dz/len,c0[1]+.07*dx/len],r0=[c0[0]+.07*dz/len,c0[1]-.07*dx/len],l1=[c1[0]-.07*dz/len,c1[1]+.07*dx/len],r1=[c1[0]+.07*dz/len,c1[1]-.07*dx/len];
+     addQuad([l0[0],terrainY(l0[0],l0[1])+off,l0[1]],[r0[0],terrainY(r0[0],r0[1])+off,r0[1]],[r1[0],terrainY(r1[0],r1[1])+off,r1[1]],[l1[0],terrainY(l1[0],l1[1])+off,l1[1]]);
+    }
+    continue;
+   }
+   const steps=Math.max(1,Math.ceil(len/2.4)),lerp=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t];
+   for(let n=0;n<steps;n++){
+    const t0=n/steps,t1=(n+1)/steps,l0=lerp(left[seg],left[seg+1],t0),r0=lerp(right[seg],right[seg+1],t0),l1=lerp(left[seg],left[seg+1],t1),r1=lerp(right[seg],right[seg+1],t1),lift=(kind==='shoulder'?.095:.145)+pathIndex*.0008;
+    addQuad([l0[0],terrainY(l0[0],l0[1])+lift,l0[1]],[r0[0],terrainY(r0[0],r0[1])+lift,r0[1]],[r1[0],terrainY(r1[0],r1[1])+lift,r1[1]],[l1[0],terrainY(l1[0],l1[1])+lift,l1[1]]);
+   }
   }
  }
  const position=gl.createBuffer(),normal=gl.createBuffer();
@@ -385,6 +400,7 @@ function drawSphere(x,y,z,sx,sy,sz,color,vp){gl.bindBuffer(gl.ARRAY_BUFFER,spher
 const rand=(a,b)=>a+Math.random()*(b-a);
 let layoutSeed=0x51A7D09;function mapRand(){layoutSeed=(layoutSeed*1664525+1013904223)>>>0;return layoutSeed/4294967296}const seeded=(a,b)=>a+mapRand()*(b-a);
 const ROAD_PATHS=[
+ {width:7.2,markings:true,points:[[0,-88],[0,88]]},
  {width:6.4,markings:true,points:[[-86,-50],[86,-50]]},
  {width:6.2,markings:true,points:[[-86,-7],[86,-7]]},
  {width:6.4,markings:true,points:[[-86,43],[86,43]]},
@@ -1329,8 +1345,8 @@ drawTerrain(vp);
 drawRoadNetwork(vp);
 for(let i=0;i<24;i++){let a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,terrainY(x,z)+.35,z,1.1,.7,1.25,[.43,.48,.43],vp)}
 // CLEAR LANDMARKS: paved road, dashed markings, lake, shoreline and a lookout tower visible from spawn.
-for(let z=-1;z>-89;z-=5){const ry=terrainY(0,z);draw(0,ry+.16,z,7.2,.18,5.25,[.16,.19,.20],vp);draw(-3.78,ry+.255,z,.32,.035,5.25,[.58,.48,.31],vp);draw(3.78,ry+.255,z,.32,.035,5.25,[.58,.48,.31],vp)}
-for(let z=0;z>-88;z-=7)draw(0,terrainY(0,z)+.285,z,.16,.035,3.0,[.92,.88,.72],vp);
+// The continuous center road is part of ROAD_PATHS and is rendered as one joined mesh.
+
 drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);for(let i=0;i<48;i++){const a=i*Math.PI*2/48,x=28+Math.cos(a)*13.05,z=-37+Math.sin(a)*10.65;drawRot(x,terrainY(x,z)+.035,z,.95,.055,.72,[.66,.59,.39],vp,-a)}
 const towerY=terrainY(-18,-48);draw(-18,towerY+3,-48,2.4,6,2.4,[.38,.34,.27],vp);draw(-18,towerY+6.2,-48,4.2,.8,4.2,[.25,.23,.20],vp);draw(-18,towerY+8.2,-48,1.1,3.5,1.1,[.28,.30,.29],vp);draw(-18,towerY+10.2,-48,2.2,.35,2.2,[.78,.65,.34],vp);
 for(let o of objects){const gy=terrainY(o.x,o.z);if(o.type==='tree'){const sc=o.scale||1;drawSphere(o.x,gy+.08,o.z,1.05*sc,.12,1.05*sc,[.10,.18,.11],vp);draw(o.x,gy+1.05*sc,o.z,.34*sc,2.1*sc,.34*sc,[.29,.17,.10],vp);drawSphere(o.x,gy+2.55*sc,o.z,1.48*sc,1.72*sc,1.42*sc,[.10,.34,.15],vp);drawSphere(o.x-.72*sc,gy+2.72*sc,o.z+.12,.92*sc,1.12*sc,.94*sc,[.12,.40,.17],vp);drawSphere(o.x+.72*sc,gy+3.02*sc,o.z-.08,.88*sc,1.18*sc,.9*sc,[.14,.43,.18],vp);drawSphere(o.x+.08,gy+3.72*sc,o.z+.08,.72*sc,.92*sc,.76*sc,[.18,.47,.20],vp)}else if(o.type==='house'){const rot=o.rotation||0,base=o.variant===1?[.72,.60,.43]:o.variant===2?[.55,.59,.58]:o.variant===3?[.72,.48,.34]:[.68,.56,.40],roof=o.variant===2?[.22,.27,.31]:o.variant===3?[.26,.31,.36]:o.variant===1?[.35,.20,.13]:[.43,.18,.14];drawRot(o.x,gy+o.h/2,o.z,o.w,o.h,o.depth||4.0,base,vp,rot);
@@ -1348,22 +1364,23 @@ if(o.variant===2){drawRot(fx,gy+.13,fz-.82,o.w*.65,.16,1.25,[.38,.26,.16],vp,rot
  const carYaw=o.rotation||0;
  const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
  const paint=[[.56,.12,.09],[.10,.28,.48],[.72,.68,.53],[.16,.18,.20],[.34,.43,.31]][(o.paint||0)%5];
- for(const axle of [-1.34,1.34])for(const side of [-1,1]){
-  const wheel=point(side*.98,axle);
-  drawRot(wheel[0],gy+.19,wheel[1],.34,.34,.64,[.045,.052,.055],vp,carYaw);
-  drawRot(wheel[0],gy+.19,wheel[1],.17,.20,.34,[.38,.40,.39],vp,carYaw);
+ for(const axle of [-1.36,1.36])for(const side of [-1,1]){
+  const wheel=point(side*.91,axle),hub=point(side*1.075,axle);
+  drawRot(wheel[0],gy+.22,wheel[1],.44,.40,.38,[.045,.052,.055],vp,carYaw);
+  drawRot(hub[0],gy+.22,hub[1],.10,.23,.22,[.38,.40,.39],vp,carYaw);
  }
- drawRot(o.x,gy+.61,o.z,2.32,.52,4.52,paint,vp,carYaw);
- drawRot(o.x,gy+.93,o.z-1.42,2.18,.34,1.58,paint,vp,carYaw);
- drawRot(o.x,gy+.93,o.z+1.42,2.18,.34,1.58,paint,vp,carYaw);
- drawRot(o.x,gy+1.08,o.z-.12,1.72,.48,2.12,[.08,.16,.21],vp,carYaw);
- drawRot(o.x,gy+1.10,o.z-.12,1.48,.37,1.88,[.14,.31,.38],vp,carYaw);
- drawRot(o.x,gy+1.37,o.z-.12,1.88,.08,2.25,paint,vp,carYaw);
+ // A single lower chassis keeps the sides clean; narrow upper panels form hood and trunk.
+ drawRot(o.x,gy+.61,o.z,2.30,.54,4.50,paint,vp,carYaw);
+ drawRot(o.x,gy+.89,o.z-1.32,1.92,.18,1.18,paint,vp,carYaw);
+ drawRot(o.x,gy+.89,o.z+1.32,1.92,.18,1.18,paint,vp,carYaw);
+ drawRot(o.x,gy+1.08,o.z-.08,1.66,.47,2.02,[.07,.15,.19],vp,carYaw);
+ drawRot(o.x,gy+1.10,o.z-.08,1.42,.34,1.78,[.13,.30,.36],vp,carYaw);
+ drawRot(o.x,gy+1.36,o.z-.08,1.82,.08,2.16,paint,vp,carYaw);
  for(const end of [-1,1]){
-  drawRot(o.x,gy+.50,o.z+end*2.30,2.28,.17,.18,[.12,.14,.15],vp,carYaw);
+  drawRot(o.x,gy+.51,o.z+end*2.25,2.02,.13,.14,[.12,.14,.15],vp,carYaw);
   for(const side of [-1,1]){
-   const lamp=point(side*.77,end*2.31);
-   drawRot(lamp[0],gy+.74,lamp[1],.36,.16,.075,end<0?[.88,.85,.66]:[.62,.08,.06],vp,carYaw);
+   const lamp=point(side*.78,end*2.22);
+   drawRot(lamp[0],gy+.75,lamp[1],.28,.14,.065,end<0?[.88,.85,.66]:[.62,.08,.06],vp,carYaw);
   }
  }
 }else if(o.type==='rock'){drawSphere(o.x,gy+o.s*.43,o.z,o.s*1.22,o.s*.72,o.s,[.37,.40,.38],vp);drawSphere(o.x-.16*o.s,gy+o.s*.72,o.z+.08*o.s,o.s*.72,o.s*.48,o.s*.7,[.44,.46,.43],vp)}else if(o.type==='crate'){draw(o.x,gy+.58,o.z,1.05,1.05,1.05,[.39,.27,.15],vp);draw(o.x,gy+.58,o.z-.54,.12,.95,.04,[.65,.48,.25],vp);draw(o.x,gy+.58,o.z+.54,.12,.95,.04,[.65,.48,.25],vp)}else if(o.type==='wall')drawRot(o.x,gy+1.5,o.z,3.5,3,.35,[.38,.72,.68],vp,o.rotation||0)}
