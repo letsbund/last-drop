@@ -426,7 +426,7 @@ function startNewMatch(mode='battle'){
  if(gameMode==='training'){
   // The practice lane is inside the clear spawn area; all 11 weapons are laid out for pickup.
   inventory[0].reserve=999;
-  const practicePositions=[[-10,-7],[-6,-7],[-2,-7],[2,-7],[6,-7],[10,-7],[-8,-12],[-4,-12],[0,-12],[4,-12],[8,-12]];
+  const practicePositions=[[-10,-5],[-6,-5],[-2,-5],[2,-5],[6,-5],[10,-5],[-8,-10],[-4,-10],[0,-10],[4,-10],[8,-10]];
   weaponDefs.forEach((def,index)=>{const [x,z]=practicePositions[index];lootDrops.push({x,z,type:'weapon',weapon:{...def,reserve:999}})});
  }
  const modeLabel=document.getElementById('modeLabel');if(modeLabel)modeLabel.textContent=gameMode==='training'?'WAFFEN-TRAINING • KEINE BOTS':'SOLO • ISLAND 01';keys={};lookDX=0;lookPitchDelta=0;fire=false;aiming=false;document.body.classList.remove('scoped');jumpHeight=0;jumpVelocity=0;grounded=true;
