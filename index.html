@@ -579,14 +579,14 @@ function shoot(){
    const side=Math.abs(dx*aimZ-dz*aimX);
    if(side>.62)continue;
    const rayY=1.55+raySlope*along;
-   const headLow=bot.boss?2.58:1.72,headHigh=bot.boss?3.34:2.35,bodyHigh=bot.boss?2.5:1.72;
+   const duckOffset=bot.duckTimer>0?.30:0;const headLow=(bot.boss?2.58:1.72)-duckOffset,headHigh=(bot.boss?3.34:2.35)-duckOffset,bodyHigh=(bot.boss?2.5:1.72)-duckOffset;
    const zone=rayY>headLow&&rayY<headHigh?'head':rayY>.48&&rayY<=bodyHigh?'body':rayY>.12&&rayY<=.48?'legs':null;
    if(!zone)continue;
    const radius=zone==='head'?(bot.boss?.58:.39):zone==='body'?(bot.boss?.78:.62):.48;
    if(side>radius)continue;
    if(along<bestT){best=bot;bestT=along;bestZone=zone}
   }
-  if(best){const entry=damageByBot.get(best)||{body:0,head:0,legs:0};entry[bestZone]++;damageByBot.set(best,entry)}
+  if(best){const entry=damageByBot.get(best)||{body:0,head:0,legs:0};entry[bestZone]++;damageByBot.set(best,entry);if(!best.trainingDummy){best.dodgeTimer=best.boss?.22:rand(.32,.54);best.dodgeDir=Math.random()<.5?-1:1;best.strafeDir=best.dodgeDir;if(best.boss&&best.dashTimer>0)best.dashTimer=Math.max(0,best.dashTimer-.18)}}
  }
  let hit=false,headshot=false,trainingDamage=0,trainingTargetHp=0,trainingTargetDown=false;
  for(const [bot,hits] of damageByBot){
