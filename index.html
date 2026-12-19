@@ -18,9 +18,9 @@ canvas{display:block;width:100%;height:100%;cursor:none;background:linear-gradie
 .bar{height:8px;width:175px;background:#1a2931;border-radius:8px;margin:4px 0 7px;overflow:hidden}.fill{height:100%;background:#83e76b}
 #shield{background:#52baff}#cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:23px}
 #hint{position:absolute;right:12px;bottom:12px;text-align:right;font-size:12px;line-height:1.6}
-#gunview{position:fixed;left:50%;right:auto;bottom:-1%;width:min(680px,58vw);height:auto;pointer-events:none;filter:drop-shadow(0 14px 18px #000d);transform:translateX(-50%) translateY(calc(var(--jump-offset, 0px))) rotate(-1.5deg);transform-origin:50% 100%;z-index:2}
+#gunview{position:fixed;left:43%;right:auto;bottom:-5%;width:min(920px,74vw);height:auto;pointer-events:none;filter:drop-shadow(0 18px 22px #000d);transform:translateY(calc(var(--jump-offset, 0px)));transform-origin:45% 100%;z-index:2}
 #gunview.recoil{animation:gunKick .11s ease-out}
-@keyframes gunKick{0%{transform:translateX(-50%) translateY(0) rotate(-1.5deg)}45%{transform:translateX(-50%) translateY(13px) rotate(-2.5deg)}100%{transform:translateX(-50%) translateY(0) rotate(-1.5deg)}}
+@keyframes gunKick{0%{transform:translateY(0)}45%{transform:translateY(13px)}100%{transform:translateY(0)}}
 #muzzleflash{opacity:0;transform-origin:center;filter:drop-shadow(0 0 14px #ffe58a)}
 #gunview.flash #muzzleflash{opacity:1}
 body.scoped #gunview{opacity:0;transform:translateX(-50%) translateY(24px) scale(.92)}
@@ -36,9 +36,9 @@ body.scoped #scopeOverlay{display:grid}
 #trainingStart{background:#dcff79;color:#142018}
 @media(max-width:650px){#modeButtons{grid-template-columns:1fr}}
 #hand{fill:#c88e68;stroke:#754b39;stroke-width:3}
-#gunview .body{fill:url(#gold)}#gunview .dark{fill:#17232a}#gunview .edge{fill:#d9b84f}#gunview .glow{fill:#8affd5}#gunview .weaponModel{display:none}#gunview.weapon-model>path:not(#hand):not(#supportArm),#gunview.weapon-model>g:not(#muzzleflash):not(.weaponModel):not(#weaponHands),#gunview.weapon-model>circle{display:none}
+#gunview .body{fill:url(#gold)}#gunview .dark{fill:#17232a}#gunview .edge{fill:#d9b84f}#gunview .glow{fill:#8affd5}#gunview .weaponModel{display:none}#gunview.weapon-model>path:not(#hand):not(#supportArm),#gunview.weapon-model>g:not(#muzzleflash):not(#viewModelRoot):not(.weaponModel):not(#weaponHands),#gunview.weapon-model>circle{display:none}
 #gunview #supportArm,#gunview #weaponHands{display:inline}#gunview.weapon-model .weaponModel.activeWeaponModel{display:inline}
-@media(max-width:650px){#gunview{width:min(88vw,560px);left:50%;right:auto;bottom:2%}}
+@media(max-width:650px){#gunview{width:118vw;left:26%;right:auto;bottom:-5%}}
 #soundToggle{position:absolute;left:12px;bottom:12px;pointer-events:auto;background:#10202bd9;color:#fff;border:1px solid #ffffff44;border-radius:9px;padding:8px 11px;font-size:12px}#toast{position:absolute;top:23%;left:50%;transform:translateX(-50%);font-size:22px;font-weight:900;color:#e3ff8c}
 #overlay{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:linear-gradient(130deg,#08131bea,#172b36e8);padding:18px;text-align:center;pointer-events:auto;isolation:isolate}#overlay .card,#overlay button,#overlay input,#overlay label{pointer-events:auto;position:relative;z-index:1}#overlay button{touch-action:manipulation}
 .card{max-width:560px;background:#10202bea;border:1px solid #ffffff35;border-radius:20px;padding:28px;box-shadow:0 18px 70px #0009}
@@ -62,7 +62,7 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
  <div id="minimapWrap"><div id="minimapTitle"><span>ISLAND MAP</span><span id="mapCoords">0 / 0</span></div><canvas id="minimap" width="324" height="324" aria-label="Minimap mit Spielerposition und Sicherheitszone"></canvas></div><div id="top"><div class="panel"><div id="brand">LAST DROP</div><small id="modeLabel">SOLO • ISLAND 01</small></div></div>
  <div id="right" class="panel">REMAINING <b id="left">13</b><br><span id="zone">ZONE: SAFE</span><br><span id="time">00:00</span></div>
  <div id="vitals" class="panel">HP <b id="hp">100</b><div class="bar"><div id="hpb" class="fill"></div></div>SHIELD <b id="sh">50</b><div class="bar"><div id="shb" class="fill" style="background:#52baff"></div></div></div><div id="cross">＋</div><svg id="tracer" style="position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1"><line id="traceLine" x1="50%" y1="50%" x2="50%" y2="50%" stroke="#ffe7a0" stroke-width="3" opacity="0"/></svg><div id="toast"></div><div id="renderError" style="display:none;position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:20;max-width:min(760px,90vw);padding:16px 20px;border:2px solid #ff6b6b;border-radius:12px;background:#260e12f2;color:#fff;font-weight:900;text-align:center;white-space:normal"></div>
-<svg id="gunview" class="weapon-rifle" viewBox="0 0 520 210" aria-hidden="true">
+<svg id="gunview" class="weapon-rifle" viewBox="0 0 520 280" aria-hidden="true">
  <defs><linearGradient id="gold" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#fff0a0"/><stop offset=".42" stop-color="#c28a24"/><stop offset="1" stop-color="#684313"/></linearGradient></defs>
  <path class="dark" d="M75 82 L335 82 390 99 488 104 488 126 378 132 340 151 252 145 225 126 122 128 95 153 50 153 65 119 35 112 35 95Z"/>
  <path class="body" d="M92 72 L328 72 359 91 453 94 453 115 363 119 334 139 257 134 231 115 116 116 97 139 68 139 78 108 57 103 57 88Z"/>
@@ -71,10 +71,11 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
  <path class="dark" d="M182 115 L221 115 215 174 194 174Z M198 171 L225 171 231 181 191 181Z M332 135 L360 135 350 160 325 160Z"/>
  <path class="glow" d="M135 90 L215 90 215 95 135 95Z M284 91 L320 91 320 96 284 96Z"/>
  <path class="dark" d="M28 94 L80 94 80 110 28 110Z M452 99 L510 99 510 109 452 109Z"/>
+ <g id="viewModelRoot" transform="matrix(-0.86 0 0.25 1 500 0)">
  <path d="M274 218 L226 177 Q215 168 203 174 L188 185 215 210 246 230Z" fill="#263d55" stroke="#142331" stroke-width="4"/>
  <path id="hand" d="M185 174 Q188 159 200 157 L215 161 226 174 219 184 208 179 218 193 208 201 196 190 202 205 190 208 178 191 174 181Z"/>
  <path d="M198 159 Q208 154 216 163 L225 175 Q229 182 222 186 L214 180 208 172 198 174 Q190 173 190 166Z" fill="#d9a17c" stroke="#754b39" stroke-width="2.5"/>
- <g id="muzzleflash"><path d="M486 84 L504 48 510 80 535 67 519 101 540 117 508 113 493 140 489 113 463 121 478 99 456 82Z" fill="#fff5a8" stroke="#ff9b31" stroke-width="5"/><circle cx="495" cy="99" r="13" fill="#fff"/></g>
+ <g id="muzzleflash" transform="matrix(-0.86 0 0.25 1 500 0)"><path d="M486 84 L504 48 510 80 535 67 519 101 540 117 508 113 493 140 489 113 463 121 478 99 456 82Z" fill="#fff5a8" stroke="#ff9b31" stroke-width="5"/><circle cx="495" cy="99" r="13" fill="#fff"/></g>
  <circle cx="296" cy="105" r="7" fill="#fff1a8"/><circle cx="296" cy="105" r="3" fill="#60410d"/>
  <path id="supportArm" d="M520 270 L468 270 C445 236 418 201 384 172 L356 149 L373 132 C412 160 447 193 478 225 L520 244Z" fill="#263d55" stroke="#142331" stroke-width="7" stroke-linejoin="round"/>
  <g id="burstModel" class="weaponModel" aria-hidden="true">
@@ -115,6 +116,7 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 <g id="dmrModel" class="weaponModel"><path d="M20 110 L78 91 119 106 132 126 77 148 18 140Z" fill="#20282d" stroke="#090e11" stroke-width="6"/><path d="M104 90 L184 80 202 103 187 132 126 130Z" fill="#87603b" stroke="#352719" stroke-width="5"/><path d="M190 82 L322 66 350 84 346 111 202 128Z" fill="#3c474d" stroke="#11171c" stroke-width="6"/><path d="M349 82 L486 65 506 75 502 91 353 111Z" fill="#8b969a" stroke="#1a2024" stroke-width="5"/><path d="M253 52 L319 44 326 56 260 67Z" fill="#222a30" stroke="#080d10" stroke-width="4"/><path d="M268 54 L310 49 315 55 270 62Z" fill="#899397"/><path d="M212 121 L242 115 251 165 226 175 208 144Z" fill="#272f34"/></g>
 <g id="pistolModel" class="weaponModel"><path d="M75 91 L245 70 274 82 267 113 118 132 81 116Z" fill="#252e34" stroke="#0a1014" stroke-width="6"/><path d="M238 74 L424 54 451 63 447 80 264 104Z" fill="#8d999e" stroke="#1b2227" stroke-width="5"/><path d="M110 119 L157 112 177 185 149 197 117 162Z" fill="#6b4428" stroke="#2c1c12" stroke-width="6"/><path d="M119 126 L147 121 163 177 149 184Z" fill="#a16b3a"/><path d="M190 119 L220 116 231 145 208 156 187 139Z" fill="#11191e"/><path d="M179 68 L248 59 254 70 185 82Z" fill="#343e44"/><path d="M202 63 L226 59 230 68 206 72Z" fill="#aab3b7"/></g>
 <g id="weaponHands" aria-hidden="true"><path d="M346 137 C352 124 366 119 379 124 L402 136 Q414 143 406 153 L393 158 403 169 394 179 379 166 383 181 370 187 356 171 350 155Z" fill="#c88e68" stroke="#754b39" stroke-width="3" stroke-linejoin="round"/><path d="M356 140 Q365 128 377 132 L394 140 Q400 145 394 150 L380 148 389 158 381 164 368 153 371 166 362 170 352 157Z" fill="#d9a17c" stroke="#754b39" stroke-width="2"/></g>
+ </g>
 </svg>
  <div id="scopeOverlay" aria-hidden="true"><div id="scopeLens"><div class="scopeCenter"></div><div class="scopeLabel">4× OPTIC</div></div></div>
  <div id="bossHud">BOSS <span id="bossHpText">1000 / 1000</span><div id="bossBar"><div id="bossFill"></div></div></div><div id="inventory"><div class="slot active" id="slot1">1<br>RIFLE</div><div class="slot" id="slot2">2<br><small>LEER</small></div><div class="slot" id="slot3">3<br><small>LEER</small></div><div class="slot" id="slot4">4<br><small>LEER</small></div><div class="slot" id="slot5">5<br><small>LEER</small></div></div><div id="lootHint" class="lootHint">E – ÖFFNEN</div><div id="bottom"><div class="panel">RIFLE <b id="ammo">30 / ∞</b><br><small>Assault rifle</small></div><div class="panel">ELIMS <b id="kills">0</b></div></div>
