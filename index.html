@@ -298,7 +298,7 @@ function pauseGame(){
  overlay.innerHTML=`<div class="card"><h1>PAUSE <span>MENÜ</span></h1><p>Dein Match ist pausiert.</p><p><b>ESC</b> zum Fortsetzen</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="resume">WEITERSPIELEN</button><button id="pauseRestart" style="background:#263b45;color:white;box-shadow:none">NEUES MATCH</button></div><div style="margin-top:16px;font-weight:800;letter-spacing:1px;font-size:12px;color:#dcff79">AUDIO-EINSTELLUNGEN</div><div id="pauseAudioSlot"></div></div>`;
  overlay.classList.add('pause-open');const audioPanel=document.getElementById('audioPanel');audioPanel.style.display='flex';document.getElementById('pauseAudioSlot').appendChild(audioPanel);
  document.getElementById('resume').addEventListener('click',resumeGame);
- document.getElementById('pauseRestart').addEventListener('click',startNewMatch);
+ document.getElementById('pauseRestart').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();startNewMatch()});
 }
 function resumeGame(){
  if(!gameHasStarted||started)return;
@@ -311,7 +311,9 @@ function finish(win){
  if(document.pointerLockElement===canvas)document.exitPointerLock?.();
  overlay.style.display='grid';
  overlay.innerHTML=`<div class="card"><h1>${win?'VICTORY <span>ROYALE</span>':'GAME <span>OVER</span>'}</h1><p>Eliminierungen: <b>${kills}</b></p><button id="replay">NOCHMAL SPIELEN</button></div>`;
- document.getElementById('replay').addEventListener('click',startNewMatch);
+ const replayButton=document.getElementById('replay');
+ replayButton.type='button';
+ replayButton.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();startNewMatch()});
 }
 function startNewMatch(){
  applyMouseSettings();
@@ -352,9 +354,14 @@ let mouseSensitivityX=1;
 const BASE_LOOK_SENS=.0022;
 const mouseSettingsKey='lastdrop.mouseSettings.v2';
 function applyMouseSettings(save=true){
+ // The settings slider is removed when the start overlay is replaced.
+ // Replay and pause-restart must keep the last valid sensitivity.
  const sx=document.getElementById('sensX');
- mouseSensitivityX=Math.max(.2,Math.min(2,Number(sx.value)/100||1));
+ if(!sx)return mouseSensitivityX;
+ const value=Number(sx.value);
+ if(Number.isFinite(value))mouseSensitivityX=Math.max(.2,Math.min(2,value/100));
  if(save){try{localStorage.setItem(mouseSettingsKey,JSON.stringify({x:sx.value}))}catch(_){}}
+ return mouseSensitivityX;
 }
 try{
  const saved=JSON.parse(localStorage.getItem(mouseSettingsKey)||'null');
