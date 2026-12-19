@@ -535,11 +535,12 @@ document.getElementById('hostStart').addEventListener('click',()=>{if(netRole===
 document.getElementById('copyInvite').addEventListener('click',async()=>{const v=document.getElementById('inviteLink').value;try{await navigator.clipboard.writeText(v);lobbyStatus('Einladungslink kopiert!')}catch(_){document.getElementById('inviteLink').select();lobbyStatus('Link markieren und kopieren.')}});
 const joinFromUrl=new URLSearchParams(location.search).get('join');if(joinFromUrl){document.getElementById('joinCode').value=joinFromUrl;lobbyStatus('Einladungslink erkannt. Klicke auf LOBBY BEITRETEN.')}
 document.getElementById('start').onclick=()=>{
- closeNetwork();applyMouseSettings();initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
- // Request pointer lock while still inside the Start button's user gesture.
- requestGamePointerLock();
- overlay.style.display='none';started=true;gameHasStarted=true;canvas.focus();last=performance.now();
- toast('Fortnite-Steuerung: Maus frei bewegen • ESC löst Maus-Lock');
+ // Solo always starts from a clean offline state and uses the same full reset
+ // path as replay. This also resets pitch to the downward spawn angle.
+ closeNetwork();
+ const errorBox=document.getElementById('renderError');if(errorBox)errorBox.style.display='none';
+ startNewMatch();
+ toast('SOLO-MATCH GESTARTET • Maus-Lock aktiv');
 };
 // With pointer lock, movementX/Y are unbounded relative deltas: this is what enables
 // continuous 360-degree aiming. Without lock, accept movement only over the canvas as fallback.
