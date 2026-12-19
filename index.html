@@ -778,76 +778,142 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
  for(const p of Object.values(remotePlayers)){ctx.fillStyle='#ffdc70';ctx.strokeStyle='#17252b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(p.x),Y(p.z),5,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.strokeStyle='#b8ff85';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e6ffbd';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
 
-function drawGroundWeapon(x,y,z,id,vp,angle=-.62){
+// Purpose-built beveled weapon geometry for ground loot. The old renderer
+// assembled every drop from cubes, which read as loose rectangular blocks.
+function makeWeaponExtrusion(profile){
+ const vertices=[],normals=[];
+ const addTri=(a,b,c,n)=>{for(const p of [a,b,c]){vertices.push(...p);normals.push(...n)}};
+ for(let i=0;i<profile.length;i++){
+  const p0=profile[i],p1=profile[(i+1)%profile.length];
+  const a=[p0[0],p0[1],-.5],b=[p1[0],p1[1],-.5],c=[p1[0],p1[1],.5],d=[p0[0],p0[1],.5];
+  const edge=[p1[0]-p0[0],p1[1]-p0[1],0],out=[edge[1],-edge[0],0],len=Math.hypot(...out)||1,n=out.map(v=>v/len);
+  addTri(a,b,c,n);addTri(a,c,d,n);
+  const center=[0,0,0];
+  addTri([center[0],center[1],.5],d,c,[0,0,1]);
+  addTri([center[0],center[1],-.5],b,a,[0,0,-1]);
+ }
+ const pb=gl.createBuffer(),nb=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.STATIC_DRAW);
+ return {pb,nb,count:vertices.length/3};
+}
+const weaponPrismMesh=makeWeaponExtrusion([[-.50,-.28],[-.28,-.50],[.28,-.50],[.50,-.28],[.50,.28],[.28,.50],[-.28,.50],[-.50,.28]]);
+const weaponCylinderMesh=makeWeaponExtrusion(Array.from({length:14},(_,i)=>[Math.cos(i*Math.PI*2/14)*.5,Math.sin(i*Math.PI*2/14)*.5]));
+function drawWeaponMesh(mesh,x,y,z,sx,sy,sz,color,vp,angle){
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
+ const m=modelRot(x,y,z,sx,sy,sz,angle);
+ gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);
+ gl.drawArrays(gl.TRIANGLES,0,mesh.count);
+ gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
+}
+function drawWeaponPrism(x,y,z,sx,sy,sz,color,vp,angle){drawWeaponMesh(weaponPrismMesh,x,y,z,sx,sy,sz,color,vp,angle)}
+function drawWeaponCylinder(x,y,z,diameter,length,color,vp,angle){drawWeaponMesh(weaponCylinderMesh,x,y,z,diameter,diameter,length,color,vp,angle)}
+
+function drawGroundWeapon(x,y,z,id,vp,angle=-.62,rarity='common'){
  const c=Math.cos(angle),s=Math.sin(angle);
  const locate=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
- const part=(u,h,v,w,t,d,col)=>{const q=locate(u,v);drawRot(q[0],y+h,q[1],w,t,d,col,vp,angle);};
- const dark=[.035,.045,.055],body=[.16,.19,.21],steel=[.43,.48,.50],top=[.29,.33,.35],amber=[.72,.39,.12],grip=[.075,.09,.10],wood=[.30,.19,.12];
- const shot=(id==='pump'||id==='tactical'||id==='heavy');
- const smg=(id==='smg'||id==='tacticalsmg');
- const precision=(id==='sniper'||id==='dmr');
- if(id==='pistol'){
-  part(0,.18,-.02,.29,.17,.59,dark);part(0,.205,-.015,.255,.14,.54,body);
-  part(0,.29,-.015,.22,.045,.49,top);part(0,.19,.48,.105,.09,.43,steel);
-  part(0,.19,.70,.14,.12,.12,dark);part(0,.105,-.18,.19,.27,.22,grip);
-  part(0,.31,-.27,.13,.10,.10,top);part(0,.32,.28,.075,.10,.08,steel);
-  part(0,.35,-.02,.07,.025,.35,amber);return;
+ const part=(u,h,v,w,t,d,col)=>{const q=locate(u,v);drawWeaponPrism(q[0],y+h,q[1],w,t,d,col,vp,angle);};
+ const rod=(u,h,v,diameter,length,col)=>{const q=locate(u,v);drawWeaponCylinder(q[0],y+h,q[1],diameter,length,col,vp,angle);};
+ const dark=[.025,.035,.043],body=[.105,.13,.15],steel=[.38,.46,.49],top=[.23,.29,.32],grip=[.045,.060,.068],wood=[.32,.20,.12],rubber=[.075,.085,.09];
+ const accent=rarity==='epic'?[.68,.30,.92]:rarity==='rare'?[.18,.43,.98]:rarity==='uncommon'?[.12,.70,.38]:[.22,.58,.68];
+ const shot=id==='pump'||id==='tactical'||id==='heavy';
+ const smg=id==='smg'||id==='tacticalsmg';
+ const precision=id==='sniper'||id==='dmr';
+ const pistol=id==='pistol';
+ const compact=smg||pistol;
+ const barrel=precision?(id==='sniper'?1.72:1.28):(shot?(id==='pump'?1.18:(id==='heavy'?1.02:.82)):(smg?.62:(pistol?.48:(id==='burst'?.92:1.06))));
+ // Softly raised rarity marker and dark contact pad make the weapon read as one pickup.
+ drawSphere(x,y+.018,z,.92,.018,.43,accent.map(v=>v*.22),vp);
+ drawSphere(x,y+.038,z,.72,.012,.34,[.045,.060,.068],vp);
+ if(pistol){
+  // Slide, muzzle, trigger guard, grip and magazine well.
+  part(0,.225,-.02,.27,.16,.58,dark);
+  part(0,.245,-.02,.225,.105,.51,body);
+  part(0,.302,-.02,.18,.035,.43,top);
+  part(0,.225,.31,.12,.105,.28,steel);
+  part(0,.255,.545,.14,.12,.13,dark);
+  part(0,.115,-.19,.18,.25,.24,grip);
+  part(0,.10,-.20,.125,.18,.20,rubber);
+  rod(0,.16,.02,.055,.20,steel);
+  part(-.13,.205,-.015,.035,.07,.28,accent);
+  return;
  }
- const receiverLength=precision?1.02:(shot?.92:(smg?.72:.90));
- part(0,.235,-.015,.36,.23,receiverLength,dark);
- part(0,.255,-.015,.30,.185,receiverLength-.08,body);
- part(0,.365,-.035,.255,.045,.66,top);
- part(0,.391,-.035,.085,.014,.62,amber);
- if(precision){
-  part(0,.235,-.83,.29,.17,.68,dark);part(0,.245,-.82,.235,.13,.57,body);
-  part(0,.235,-1.19,.31,.20,.13,grip);
- }else if(shot){
-  part(0,.235,-.70,.30,.17,.58,dark);part(0,.245,-.69,.245,.13,.49,id==='pump'?wood:body);
-  part(0,.235,-1,.31,.19,.12,grip);
- }else if(smg){
-  part(0,.24,-.49,.27,.14,.40,dark);part(0,.245,-.50,.22,.11,.33,body);
+ // Shoulder stock: rounded butt pad, cheek rest and tapered stock body.
+ if(!smg||id==='tacticalsmg'){
+  part(0,.225,-.78,.31,.19,.58,dark);
+  part(0,.235,-.78,.245,.145,.49,id==='pump'?wood:body);
+  part(0,.245,-1.105,.33,.20,.09,rubber);
+  part(0,.335,-.72,.22,.045,.36,top);
  }else{
-  part(0,.235,-.69,.29,.17,.57,dark);part(0,.245,-.68,.235,.13,.48,id==='scar'?body:grip);
-  part(0,.235,-.97,.30,.18,.12,grip);
+  part(0,.225,-.58,.26,.16,.35,dark);
+  part(0,.24,-.58,.21,.115,.29,body);
+  part(0,.245,-.79,.27,.17,.10,rubber);
  }
- const barrel=precision?(id==='sniper'?1.72:1.28):(shot?(id==='pump'?1.18:(id==='heavy'?1.02:.82)):(smg?.62:(id==='burst'?.92:1.06)));
- const muzzle=.43+barrel;
- part(0,.245,.49,.28,.17,shot?.60:(precision?.44:(smg?.42:.62)),dark);
- part(0,.25,.51,.235,.13,shot?.55:(precision?.40:(smg?.38:.57)),body);
- part(0,.245,.95,.105,.09,barrel,steel);part(0,.245,muzzle,.14,.12,.16,dark);
- part(0,.245,muzzle+.075,.095,.085,.035,top);
- if(shot){
-  part(.015,.115,-.015,.19,.24,.30,grip);part(.17,.13,.52,.11,.12,.93,steel);
-  if(id==='pump'){
-   part(0,.20,.57,.30,.13,.48,wood);part(0,.20,.57,.25,.075,.38,[.39,.26,.16]);
-  }else if(id==='heavy'){
-   part(0,.13,.06,.24,.23,.36,dark);part(0,.13,.06,.18,.18,.30,body);
-  }else{
-   part(0,.13,.03,.22,.27,.30,body);
-   for(let n=0;n<4;n++)part(.16,.21,-.10+n*.10,.045,.075,.045,amber);
-  }
-  part(.17,.13,.98,.12,.13,.18,dark);
+ // Main receiver and upper cover are beveled rather than square-edged cubes.
+ part(0,.255,-.055,.36,.225,precision?1.00:(shot?.89:(smg?.73:.88)),dark);
+ part(0,.27,-.055,.30,.17,precision?.91:(shot?.80:(smg?.65:.79)),body);
+ part(0,.382,-.055,.265,.045,.66,top);
+ part(0,.414,-.055,.105,.018,.62,steel);
+ part(0,.425,-.055,.055,.012,.54,accent);
+ // Barrel and muzzle are round low-poly metal cylinders.
+ const barrelStart=.42;
+ rod(0,.255,barrelStart+barrel*.50,.105,barrel,steel);
+ rod(0,.255,barrelStart+barrel+.035,.145,.13,dark);
+ rod(0,.255,barrelStart+barrel+.095,.10,.045,top);
+ // Fore-end / handguard with shallow cooling slots.
+ const handguardLength=shot?.58:(precision?.50:(smg?.35:.49));
+ part(0,.255,.48,.29,.17,handguardLength,dark);
+ part(0,.265,.48,.235,.125,handguardLength-.055,shot&&id==='pump'?wood:body);
+ for(let n=0;n<4;n++){
+  const zSlot=.34+n*.105;
+  if(zSlot<.48+handguardLength*.42)part(-.151,.27,zSlot,.014,.07,.055,steel);
+ }
+ // Magazine, grip and trigger assembly.
+ if(shot&&id==='pump'){
+  part(0,.145,.02,.205,.22,.30,dark);
+  part(0,.15,.02,.15,.16,.25,body);
+  rod(.16,.18,.58,.10,.62,steel);
+  part(.16,.18,.58,.13,.055,.43,top);
+ }else if(id==='heavy'){
+  part(0,.145,.035,.22,.23,.34,dark);
+  part(0,.14,.035,.16,.16,.28,body);
  }else{
-  part(0,.115,.02,smg?.17:.19,.25,smg?.25:.31,dark);
-  part(0,.105,.02,smg?.13:.15,.20,smg?.21:.27,body);
-  part(0,.105,.075,smg?.12:.14,.055,smg?.18:.23,top);
-  part(.015,.12,-.20,.17,.25,.21,grip);
+  const magLength=precision?.31:(smg?.27:.34);
+  part(0,.145,.12,.19,.23,magLength,dark);
+  part(0,.14,.12,.135,.18,magLength-.05,body);
+  part(0,.075,.12,.15,.035,magLength-.055,rubber);
  }
- part(.11,.12,-.11,.07,.035,.28,steel);
- part(-.16,.26,-.04,.055,.12,.12,dark);part(-.16,.30,.37,.055,.15,.10,steel);
+ part(.045,.115,-.22,.17,.22,.22,grip);
+ part(.045,.095,-.22,.12,.15,.18,rubber);
+ // Trigger guard, front/rear sights and accessory rail.
+ rod(.145,.16,-.16,.045,.24,steel);
+ part(-.16,.30,-.20,.065,.09,.13,dark);
+ part(-.16,.315,.40,.065,.12,.12,steel);
+ for(let n=0;n<5;n++)part(-.17,.392,-.30+n*.12,.028,.026,.065,steel);
  if(precision){
-  part(0,.44,.02,.20,.13,.58,dark);part(0,.45,.02,.14,.10,.50,body);
-  part(0,.48,.02,.095,.045,.42,steel);part(0,.435,-.28,.19,.09,.12,steel);
-  part(0,.435,.31,.16,.09,.12,steel);part(-.17,.08,.68,.055,.20,.12,dark);
-  part(.17,.08,.68,.055,.20,.12,dark);
+  // Scope tube, two mounts and eyepiece.
+  rod(0,.515,-.02,.17,.54,dark);
+  rod(0,.515,-.02,.12,.46,steel);
+  rod(0,.515,-.31,.205,.12,dark);
+  rod(0,.515,.27,.205,.12,dark);
+  rod(0,.515,-.35,.15,.10,body);
+  // Folded bipod legs.
+  part(-.17,.075,.72,.045,.14,.34,dark);
+  part(.17,.075,.72,.045,.14,.34,dark);
  }else if(id==='burst'){
-  part(0,.46,-.08,.19,.16,.28,dark);part(0,.48,-.08,.13,.09,.20,steel);
- }else if(!shot){
-  part(0,.42,-.03,.18,.09,.20,dark);part(0,.46,-.03,.12,.045,.14,steel);
+  part(0,.485,-.10,.19,.14,.28,dark);
+  rod(0,.49,-.10,.095,.24,steel);
+ }else if(id==='scar'){
+  part(0,.46,-.08,.18,.075,.18,accent);
+ }else if(shot&&id==='tactical'){
+  part(0,.43,-.02,.17,.07,.22,accent);
  }
- for(let n=0;n<3;n++)part(-.145,.27,.54+n*.16,.025,.035,.095,steel);
- if(id==='scar'){part(0,.105,.12,.20,.20,.22,body);part(0,.055,.20,.17,.11,.18,grip);}
- if(id==='tacticalsmg'){part(.105,.12,.04,.08,.30,.17,steel);part(.105,.12,.04,.045,.22,.12,amber);}
+ // Small ejection port, selector and side screws keep surfaces from looking blank.
+ part(-.188,.285,.015,.022,.09,.26,steel);
+ drawSphere(x+c*.185-s*(-.02),y+.30,z+s*.185+c*(-.02),.035,.035,.035,accent,vp);
+ drawSphere(x-c*.18+s*.02,y+.30,z-s*.18-c*.02,.028,.028,.028,steel,vp);
 }
 
 function render(){if(gl.isContextLost())throw new Error('WebGL-Kontext verloren. Bitte Seite neu laden.');gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(prog);let aspect=canvas.width/canvas.height,eye=[px,terrainY(px,pz)+1.55+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),scoped=aiming&&inventory[activeSlot]?.class==='sniper',vp=matMul(perspective(scoped?.34:1.08,aspect,.1,180),look(eye,center));
