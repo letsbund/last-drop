@@ -503,7 +503,7 @@ function shoot(){
 function reloadGun(){const w=inventory[activeSlot];if(w&&w.ammo<w.mag&&w.reserve>0&&!reload){SFX.reload();reload=w.reloadTime||1.5;toast('NACHLADEN…')}}
 function setScopedAim(on){const w=inventory[activeSlot];aiming=!!on&&started&&!!w&&w.class==='sniper';document.body.classList.toggle('scoped',aiming)}
 function switchWeapon(slot){if(slot<0||slot>4||!inventory[slot])return;setScopedAim(false);activeSlot=slot;hud();toast(inventory[slot].name+' AUSGERÜSTET')}
-function interact(){let chest=objects.filter(o=>o.type==='crate'&&!openedChests.has(o)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0];if(chest&&Math.hypot(chest.x-px,chest.z-pz)<3.2){openedChests.add(chest);const roll=Math.random();const dropX=chest.x+rand(-1.05,1.05),dropZ=chest.z+rand(-1.05,1.05);if(roll<.48)lootDrops.push({x:dropX,z:dropZ,type:'weapon',weapon:makeWeapon(rollChestWeapon())});else if(roll<.70)lootDrops.push({x:dropX,z:dropZ,type:'medkit',amount:1});else if(roll<.86)lootDrops.push({x:dropX,z:dropZ,type:'shield',amount:1});else lootDrops.push({x:dropX,z:dropZ,type:'ammo',ammoType:['light','medium','shells','heavy'][Math.floor(Math.random()*4)],amount:30});SFX.pickup();toast('TRUHE GEÖFFNET! LOOT IST DRAUSSEN');return}let d=lootDrops.findIndex(l=>Math.hypot(l.x-px,l.z-pz)<2.6);if(d>=0){let l=lootDrops.splice(d,1)[0];if(l.type==='weapon'){let slot=inventory.findIndex(v=>!v);if(slot<0)slot=activeSlot;inventory[slot]=makeWeapon(l.weapon);if(gameMode==='training')inventory[slot].reserve=999;switchWeapon(slot)}else if(l.type==='medkit'){medkits+=l.amount;toast('MEDKIT AUFGENOMMEN')}else if(l.type==='shield'){shieldPotions+=l.amount;toast('Schildtrank aufgenommen')}else if(l.type==='legendary'){medkits++;shieldPotions++;lootDrops.push({x:l.x+.5,z:l.z,type:'ammo',amount:120});toast('BOSS-LOOT!')}else if(l.type==='ammo'){let supplied=0;inventory.forEach(v=>{if(v&&v.ammoType===l.ammoType){const before=v.reserve;v.reserve=Math.min(v.mag*4,v.reserve+l.amount);supplied+=v.reserve-before}});toast(supplied>0?('MUNITION +'+supplied+' ('+l.ammoType.toUpperCase()+')'):'KEINE PASSENDE WAFFE FÜR DIESE MUNITION')}SFX.pickup();hud();return}toast('NICHTS IN REICHWEITE')}
+function interact(){let chest=objects.filter(o=>o.type==='crate'&&!openedChests.has(o)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0];if(chest&&Math.hypot(chest.x-px,chest.z-pz)<3.2){openedChests.add(chest);const roll=Math.random();const dropX=chest.x+rand(-1.05,1.05),dropZ=chest.z+rand(-1.05,1.05);if(roll<.48)lootDrops.push({x:dropX,z:dropZ,type:'weapon',weapon:makeWeapon(rollChestWeapon())});else if(roll<.70)lootDrops.push({x:dropX,z:dropZ,type:'medkit',amount:1});else if(roll<.86)lootDrops.push({x:dropX,z:dropZ,type:'shield',amount:1});else lootDrops.push({x:dropX,z:dropZ,type:'ammo',ammoType:['light','medium','shells','heavy'][Math.floor(Math.random()*4)],amount:30});SFX.pickup();toast('TRUHE GEÖFFNET! LOOT IST DRAUSSEN');return}let d=lootDrops.findIndex(l=>Math.hypot(l.x-px,l.z-pz)<2.6);if(d>=0){let l=lootDrops.splice(d,1)[0];if(l.type==='weapon'){drawGroundWeapon(l.x,gy,l.z,l.weapon?.id||'rifle',vp)}else if(l.type==='ammo'){let supplied=0;inventory.forEach(v=>{if(v&&v.ammoType===l.ammoType){const before=v.reserve;v.reserve=Math.min(v.mag*4,v.reserve+l.amount);supplied+=v.reserve-before}});toast(supplied>0?('MUNITION +'+supplied+' ('+l.ammoType.toUpperCase()+')'):'KEINE PASSENDE WAFFE FÜR DIESE MUNITION')}SFX.pickup();hud();return}toast('NICHTS IN REICHWEITE')}
 function useMedkit(){if(medkits>0&&hp<100){medkits--;hp=Math.min(100,hp+55);SFX.pickup();toast('MEDKIT BENUTZT');hud()}else toast('KEIN MEDKIT / HP VOLL')}
 function useShield(){if(shieldPotions>0&&shield<100){shieldPotions--;shield=Math.min(100,shield+50);SFX.pickup();toast('SCHILD AUFGELADEN');hud()}else toast('KEIN SCHILDTRANK / SCHILD VOLL')}
 function updateInteractHint(){const chest=objects.some(o=>o.type==='crate'&&!openedChests.has(o)&&Math.hypot(o.x-px,o.z-pz)<3.2),nearby=lootDrops.filter(l=>Math.hypot(l.x-px,l.z-pz)<2.6).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0],e=document.getElementById('lootHint');e.style.display=started&&(chest||nearby)?'block':'none';e.textContent=chest?'E – TRUHE ÖFFNEN':nearby?.type==='weapon'?'E – '+(nearby.weapon?.name||'WAFFE')+' AUFHEBEN':nearby?'E – LOOT AUFHEBEN':''}
@@ -637,6 +637,79 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
  for(const o of objects){if(o.type==='house'){ctx.fillStyle='#d3a66b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,8);ctx.fillStyle='#824b3b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,2)}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}}
  for(const p of Object.values(remotePlayers)){ctx.fillStyle='#ffdc70';ctx.strokeStyle='#17252b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(p.x),Y(p.z),5,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.strokeStyle='#b8ff85';ctx.lineWidth=3;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e6ffbd';ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,zoneR*scale,0,Math.PI*2);ctx.stroke();
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
+
+function drawGroundWeapon(x,y,z,id,vp,angle=-.62){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ const locate=(u,v)=>[x+c*u-s*v,z+s*u+c*v];
+ const part=(u,h,v,w,t,d,col)=>{const q=locate(u,v);drawRot(q[0],y+h,q[1],w,t,d,col,vp,angle);};
+ const dark=[.035,.045,.055],body=[.16,.19,.21],steel=[.43,.48,.50],top=[.29,.33,.35],amber=[.72,.39,.12],grip=[.075,.09,.10],wood=[.30,.19,.12];
+ const shot=(id==='pump'||id==='tactical'||id==='heavy');
+ const smg=(id==='smg'||id==='tacticalsmg');
+ const precision=(id==='sniper'||id==='dmr');
+ if(id==='pistol'){
+  part(0,.18,-.02,.29,.17,.59,dark);part(0,.205,-.015,.255,.14,.54,body);
+  part(0,.29,-.015,.22,.045,.49,top);part(0,.19,.48,.105,.09,.43,steel);
+  part(0,.19,.70,.14,.12,.12,dark);part(0,.105,-.18,.19,.27,.22,grip);
+  part(0,.31,-.27,.13,.10,.10,top);part(0,.32,.28,.075,.10,.08,steel);
+  part(0,.35,-.02,.07,.025,.35,amber);return;
+ }
+ const receiverLength=precision?1.02:(shot?.92:(smg?.72:.90));
+ part(0,.235,-.015,.36,.23,receiverLength,dark);
+ part(0,.255,-.015,.30,.185,receiverLength-.08,body);
+ part(0,.365,-.035,.255,.045,.66,top);
+ part(0,.391,-.035,.085,.014,.62,amber);
+ if(precision){
+  part(0,.235,-.83,.29,.17,.68,dark);part(0,.245,-.82,.235,.13,.57,body);
+  part(0,.235,-1.19,.31,.20,.13,grip);
+ }else if(shot){
+  part(0,.235,-.70,.30,.17,.58,dark);part(0,.245,-.69,.245,.13,.49,id==='pump'?wood:body);
+  part(0,.235,-1,.31,.19,.12,grip);
+ }else if(smg){
+  part(0,.24,-.49,.27,.14,.40,dark);part(0,.245,-.50,.22,.11,.33,body);
+ }else{
+  part(0,.235,-.69,.29,.17,.57,dark);part(0,.245,-.68,.235,.13,.48,id==='scar'?body:grip);
+  part(0,.235,-.97,.30,.18,.12,grip);
+ }
+ const barrel=precision?(id==='sniper'?1.72:1.28):(shot?(id==='pump'?1.18:(id==='heavy'?1.02:.82)):(smg?.62:(id==='burst'?.92:1.06)));
+ const muzzle=.43+barrel;
+ part(0,.245,.49,.28,.17,shot?.60:(precision?.44:(smg?.42:.62)),dark);
+ part(0,.25,.51,.235,.13,shot?.55:(precision?.40:(smg?.38:.57)),body);
+ part(0,.245,.95,.105,.09,barrel,steel);part(0,.245,muzzle,.14,.12,.16,dark);
+ part(0,.245,muzzle+.075,.095,.085,.035,top);
+ if(shot){
+  part(.015,.115,-.015,.19,.24,.30,grip);part(.17,.13,.52,.11,.12,.93,steel);
+  if(id==='pump'){
+   part(0,.20,.57,.30,.13,.48,wood);part(0,.20,.57,.25,.075,.38,[.39,.26,.16]);
+  }else if(id==='heavy'){
+   part(0,.13,.06,.24,.23,.36,dark);part(0,.13,.06,.18,.18,.30,body);
+  }else{
+   part(0,.13,.03,.22,.27,.30,body);
+   for(let n=0;n<4;n++)part(.16,.21,-.10+n*.10,.045,.075,.045,amber);
+  }
+  part(.17,.13,.98,.12,.13,.18,dark);
+ }else{
+  part(0,.115,.02,smg?.17:.19,.25,smg?.25:.31,dark);
+  part(0,.105,.02,smg?.13:.15,.20,smg?.21:.27,body);
+  part(0,.105,.075,smg?.12:.14,.055,smg?.18:.23,top);
+  part(.015,.12,-.20,.17,.25,.21,grip);
+ }
+ part(.11,.12,-.11,.07,.035,.28,steel);
+ part(-.16,.26,-.04,.055,.12,.12,dark);part(-.16,.30,.37,.055,.15,.10,steel);
+ if(precision){
+  part(0,.44,.02,.20,.13,.58,dark);part(0,.45,.02,.14,.10,.50,body);
+  part(0,.48,.02,.095,.045,.42,steel);part(0,.435,-.28,.19,.09,.12,steel);
+  part(0,.435,.31,.16,.09,.12,steel);part(-.17,.08,.68,.055,.20,.12,dark);
+  part(.17,.08,.68,.055,.20,.12,dark);
+ }else if(id==='burst'){
+  part(0,.46,-.08,.19,.16,.28,dark);part(0,.48,-.08,.13,.09,.20,steel);
+ }else if(!shot){
+  part(0,.42,-.03,.18,.09,.20,dark);part(0,.46,-.03,.12,.045,.14,steel);
+ }
+ for(let n=0;n<3;n++)part(-.145,.27,.54+n*.16,.025,.035,.095,steel);
+ if(id==='scar'){part(0,.105,.12,.20,.20,.22,body);part(0,.055,.20,.17,.11,.18,grip);}
+ if(id==='tacticalsmg'){part(.105,.12,.04,.08,.30,.17,steel);part(.105,.12,.04,.045,.22,.12,amber);}
+}
+
 function render(){if(gl.isContextLost())throw new Error('WebGL-Kontext verloren. Bitte Seite neu laden.');gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(prog);let aspect=canvas.width/canvas.height,eye=[px,terrainY(px,pz)+1.55+jumpHeight,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),scoped=aiming&&inventory[activeSlot]?.class==='sniper',vp=matMul(perspective(scoped?.34:1.08,aspect,.1,180),look(eye,center));
 gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 drawTerrain(vp);
