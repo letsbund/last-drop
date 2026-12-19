@@ -66,6 +66,33 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 #accountProfileView{display:none}.profile-name{font-size:18px;font-weight:1000;color:#fff}.profile-email{font-size:11px;color:#a9bdc6;margin-top:3px}.profile-stats{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:13px 0}.profile-stat{padding:10px 8px;border:1px solid #ffffff20;border-radius:10px;background:#071722a8;text-align:center}.profile-stat b{display:block;color:#dcff79;font-size:20px;font-variant-numeric:tabular-nums}.profile-stat span{display:block;margin-top:5px;color:#aebfc4;font-size:9px;font-weight:900;letter-spacing:.7px;text-transform:uppercase}
 #endOverlay,#pauseOverlay{position:fixed;inset:0;z-index:10000;display:none;place-items:center;padding:18px;background:linear-gradient(130deg,#08131ef2,#172b36f0);text-align:center}#endOverlay .card,#pauseOverlay .card{width:min(600px,95vw);max-height:92vh;overflow:auto;text-align:center}#endOverlay .result-line{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:15px 0}#endOverlay .result-stat{min-width:110px;padding:12px;border:1px solid #ffffff24;border-radius:12px;background:#071722a8}#endOverlay .result-stat b{display:block;color:#dcff79;font-size:24px}#endOverlay .result-stat small{color:#b4c5c9;font-weight:900;letter-spacing:1px}#endOverlay .end-buttons{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:17px}#endOverlay .end-buttons .secondary,#pauseOverlay .secondary{background:#263b45;color:white;box-shadow:none}#pauseAudioSlot{margin-top:14px}
 @media(max-width:680px){#overlay>.card{padding:16px;max-height:96vh}.auth-fields{grid-template-columns:1fr}.auth-field.wide{grid-column:auto}.profile-stats{grid-template-columns:repeat(3,minmax(0,1fr))}.account-head,.profile-top{align-items:flex-start}.account-title{font-size:18px}}
+
+#leaderboardOpenButton{width:100%;margin-top:12px;background:linear-gradient(100deg,#dcff79,#b7ed56);color:#142018;box-shadow:0 5px 0 #83a93f,0 10px 24px #0006}
+#leaderboardOverlay{position:fixed;inset:0;z-index:10001;display:none;place-items:center;padding:16px;background:linear-gradient(130deg,#08131ef2,#172b36f0);text-align:left}
+#leaderboardOverlay .leaderboard-card{width:min(900px,96vw);max-height:92vh;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(145deg,#173b45,#10202b);border:1px solid #d9ff9b66;border-radius:20px;box-shadow:0 18px 70px #000b}
+.leaderboard-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:22px 24px 16px;border-bottom:1px solid #ffffff20}
+.leaderboard-eyebrow{font-size:10px;font-weight:1000;letter-spacing:2px;color:#dcff79}
+.leaderboard-title{margin:5px 0 4px;font-size:clamp(24px,5vw,36px);font-weight:1000;letter-spacing:-1px;color:#fff}
+.leaderboard-subtitle{margin:0;color:#aabdc4;font-size:12px;line-height:1.45}
+.leaderboard-header-actions{display:flex;gap:8px;flex-shrink:0}
+.leaderboard-header-actions button{padding:9px 12px;font-size:11px}
+.leaderboard-header-actions .secondary{background:#203744;color:#e4eff0;box-shadow:none;border:1px solid #ffffff23}
+#leaderboardStatus{padding:10px 24px 0;min-height:32px;color:#b9c9ce;font-size:12px}
+.leaderboard-table-wrap{overflow:auto;padding:12px 18px 18px}
+#leaderboardTable{width:100%;border-collapse:separate;border-spacing:0;min-width:650px;font-size:12px}
+#leaderboardTable th{padding:12px 10px;text-align:right;color:#9eb4bc;font-size:10px;letter-spacing:1px;text-transform:uppercase;border-bottom:1px solid #ffffff25;white-space:nowrap}
+#leaderboardTable th:nth-child(1),#leaderboardTable th:nth-child(2){text-align:left}
+#leaderboardTable td{padding:12px 10px;border-bottom:1px solid #ffffff12;text-align:right;color:#e7f0ef;font-variant-numeric:tabular-nums;white-space:nowrap}
+#leaderboardTable td:nth-child(1),#leaderboardTable td:nth-child(2){text-align:left}
+#leaderboardTable tbody tr:first-child td{background:#dcff7910}
+#leaderboardTable tbody tr:nth-child(1) td:first-child{color:#ffe28a;font-weight:1000}
+#leaderboardTable tbody tr:nth-child(2) td:first-child{color:#d8e6ee;font-weight:1000}
+#leaderboardTable tbody tr:nth-child(3) td:first-child{color:#d99a68;font-weight:1000}
+#leaderboardTable .rank-player{font-weight:900;color:#fff}
+#leaderboardTable .rank-medal{display:inline-block;width:25px;color:#dcff79;font-weight:1000}
+#leaderboardEmpty{display:none;padding:26px;text-align:center;color:#b9c9ce}
+@media(max-width:600px){#leaderboardOverlay{padding:8px}.leaderboard-header{padding:16px}.leaderboard-table-wrap{padding:10px}.leaderboard-header-actions{flex-direction:column}.leaderboard-header-actions button{padding:8px}#leaderboardStatus{padding:8px 16px}}
+
 </style></head><body>
 <canvas id="c" tabindex="0"></canvas>
 <div id="hud">
@@ -153,6 +180,7 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
   <div class="auth-fields" style="margin-bottom:0"><label class="auth-field">SPIELERNAME ÄNDERN<input id="profileNameEdit" maxlength="16" minlength="3" autocomplete="nickname"></label><div class="auth-actions" style="align-self:end"><button type="button" id="profileNameSave">NAMEN SPEICHERN</button></div></div>
  </div><div id="authStatus" role="status" aria-live="polite">Account-Backend wird vorbereitet.</div>
 </section>
+<button type="button" id="leaderboardOpenButton">🏆 GLOBAL LEADERBOARD · TOP 20</button>
 <div id="lobbyTools">
 <input id="playerName" maxlength="16" placeholder="Dein Spielername" value="Spieler">
 <button id="createLobby">LOBBY ERSTELLEN</button>
@@ -165,6 +193,21 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 
 <div id="pauseOverlay"><div class="card"><h1>PAUSE <span>MENÜ</span></h1><p>Dein Match ist pausiert.</p><p><b>ESC</b> zum Fortsetzen</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="resume">WEITERSPIELEN</button><button id="pauseRestart" class="secondary">SOLO NEU STARTEN</button></div><div style="margin-top:16px;font-weight:800;font-size:12px;color:#dcff79">AUDIO-EINSTELLUNGEN</div><div id="pauseAudioSlot"></div></div></div>
 <div id="endOverlay"><div class="card"><h1 id="endTitle">MATCH <span>BEENDET</span></h1><p id="endSubtitle">Dein Ergebnis</p><div class="result-line"><div class="result-stat"><b id="endElims">0</b><small>ELIMINIERUNGEN</small></div><div class="result-stat"><b id="endTime">00:00</b><small>SPIELZEIT</small></div><div class="result-stat"><b id="endOutcome">—</b><small>ERGEBNIS</small></div></div><p id="endStatsStatus">Melde dich an, um deine Statistiken zu speichern.</p><div class="end-buttons"><button id="replay">NOCHMAL SPIELEN</button><button id="mainMenu" class="secondary">HAUPTMENÜ</button></div></div></div>
+
+
+<div id="leaderboardOverlay" role="dialog" aria-modal="true" aria-labelledby="leaderboardTitle">
+ <div class="leaderboard-card">
+  <div class="leaderboard-header">
+   <div><div class="leaderboard-eyebrow">LAST DROP / GLOBAL RANKING</div><h2 class="leaderboard-title" id="leaderboardTitle">TOP 20 SPIELER</h2><p class="leaderboard-subtitle">Sortiert nach Siegen, danach Eliminierungen und Siegquote.</p></div>
+   <div class="leaderboard-header-actions"><button type="button" id="leaderboardRefresh">AKTUALISIEREN</button><button type="button" class="secondary" id="leaderboardClose">SCHLIESSEN ✕</button></div>
+  </div>
+  <div id="leaderboardStatus" role="status" aria-live="polite">Lade Rangliste …</div>
+  <div class="leaderboard-table-wrap">
+   <table id="leaderboardTable"><thead><tr><th>Rang</th><th>Spieler</th><th>Siege</th><th>Eliminierungen</th><th>Matches</th><th>Siegquote</th><th>Beste Serie</th></tr></thead><tbody id="leaderboardBody"></tbody></table>
+   <div id="leaderboardEmpty">Noch keine abgeschlossenen Battle-Royale-Matches vorhanden. Sei der Erste in der Rangliste!</div>
+  </div>
+ </div>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js"></script>
@@ -787,11 +830,55 @@ function authStatus(message,error=false){const e=document.getElementById('authSt
 function setAuthMode(mode){authMode=mode==='signup'?'signup':'signin';document.getElementById('authTabLogin').classList.toggle('active',authMode==='signin');document.getElementById('authTabSignup').classList.toggle('active',authMode==='signup');document.getElementById('authNameField').style.display=authMode==='signup'?'flex':'none';document.getElementById('authPassword').autocomplete=authMode==='signup'?'new-password':'current-password';document.getElementById('authSubmit').textContent=authMode==='signup'?'ACCOUNT ERSTELLEN':'ANMELDEN';document.getElementById('authForgot').style.display=authMode==='signin'?'inline-flex':'none';authStatus(authClient?'Bitte E-Mail und Passwort eingeben.':'Das Account-Backend ist noch nicht verbunden.')}
 function renderAccountProfile(profile,user){currentProfile=profile||null;currentUser=user||null;const guest=document.getElementById('accountGuestView'),view=document.getElementById('accountProfileView');document.getElementById('accountStatusBadge').textContent=user?'ONLINE ACCOUNT':'GASTMODUS';if(!user){guest.style.display='block';view.style.display='none';return}guest.style.display='none';view.style.display='block';const name=profile?.display_name||user.user_metadata?.display_name||'Spieler';document.getElementById('profileDisplayName').textContent=name;document.getElementById('profileEmail').textContent=user.email||'';document.getElementById('profileNameEdit').value=name;document.getElementById('statMatches').textContent=Number(profile?.matches_played)||0;document.getElementById('statWins').textContent=Number(profile?.wins)||0;document.getElementById('statWinRate').textContent=(Number(profile?.matches_played)>0?Math.round((Number(profile?.wins)||0)/Number(profile.matches_played)*100):0)+'%';document.getElementById('statElims').textContent=Number(profile?.eliminations)||0;document.getElementById('statCurrentStreak').textContent=Number(profile?.current_win_streak)||0;document.getElementById('statBestStreak').textContent=Number(profile?.best_win_streak)||0}
 async function loadAccountProfile(user){if(!authClient||!user){renderAccountProfile(null,null);return}const {data,error}=await authClient.from('profiles').select('id,display_name,matches_played,wins,eliminations,current_win_streak,best_win_streak').eq('id',user.id).single();if(error){renderAccountProfile(null,user);authStatus('Login aktiv, aber Profil konnte nicht geladen werden: '+error.message,true);return}renderAccountProfile(data,user);document.getElementById('playerName').value=data.display_name||'Spieler';authStatus('Angemeldet. Dein Profil und deine Statistiken werden aus der Cloud geladen.')}
-async function handleAuthSubmit(){if(!authClient){authStatus('Account-Backend noch nicht verbunden. Zuerst Cloudflare Pages und Supabase einrichten.',true);return}const email=document.getElementById('authEmail').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!email||!password){authStatus('Bitte E-Mail und Passwort eingeben.',true);return}const btn=document.getElementById('authSubmit');btn.disabled=true;try{if(authMode==='signup'){const name=document.getElementById('authDisplayName').value.trim();if(name.length<3||name.length>16){authStatus('Spielername: 3 bis 16 Zeichen.',true);return}if(password.length<8){authStatus('Passwort muss mindestens 8 Zeichen lang sein.',true);return}const {data,error}=await authClient.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:location.origin+location.pathname}});if(error)throw error;if(data.session){await loadAccountProfile(data.user);authStatus('Account erstellt. Willkommen bei LAST DROP!')}else authStatus('Öffne den Bestätigungslink in deiner E-Mail und melde dich danach an.')}else{const {data,error}=await authClient.auth.signInWithPassword({email,password});if(error)throw error;await loadAccountProfile(data.user)}}catch(err){authStatus(err?.message||'Anmeldung fehlgeschlagen.',true)}finally{btn.disabled=false}}
-async function sendPasswordReset(){if(!authClient){authStatus('Account-Backend noch nicht verbunden.',true);return}const email=document.getElementById('authEmail').value.trim().toLowerCase();if(!email){authStatus('Gib zuerst deine E-Mail-Adresse ein.',true);return}try{const {error}=await authClient.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(error)throw error;authStatus('Falls ein Konto zu dieser Adresse gehört, wurde eine E-Mail zum Zurücksetzen versendet.')}catch(err){authStatus(err?.message||'E-Mail konnte nicht versendet werden.',true)}}
+async function handleAuthSubmit(){if(!authClient){authStatus('Account-Backend noch nicht verbunden. Zuerst Cloudflare Pages und Supabase einrichten.',true);return}const email=document.getElementById('authEmail').value.trim().toLowerCase(),password=document.getElementById('authPassword').value;if(!email||!password){authStatus('Bitte E-Mail und Passwort eingeben.',true);return}const btn=document.getElementById('authSubmit');btn.disabled=true;try{if(authMode==='signup'){const name=document.getElementById('authDisplayName').value.trim();if(name.length<3||name.length>16){authStatus('Spielername: 3 bis 16 Zeichen.',true);return}if(password.length<8){authStatus('Passwort muss mindestens 8 Zeichen lang sein.',true);return}const {data,error}=await authClient.auth.signUp({email,password,options:{data:{display_name:name},emailRedirectTo:window.LAST_DROP_SUPABASE_CONFIG?.siteUrl||location.origin+location.pathname}});if(error)throw error;if(data.session){await loadAccountProfile(data.user);authStatus('Account erstellt. Willkommen bei LAST DROP!')}else authStatus('Öffne den Bestätigungslink in deiner E-Mail und melde dich danach an.')}else{const {data,error}=await authClient.auth.signInWithPassword({email,password});if(error)throw error;await loadAccountProfile(data.user)}}catch(err){authStatus(err?.message||'Anmeldung fehlgeschlagen.',true)}finally{btn.disabled=false}}
+async function sendPasswordReset(){if(!authClient){authStatus('Account-Backend noch nicht verbunden.',true);return}const email=document.getElementById('authEmail').value.trim().toLowerCase();if(!email){authStatus('Gib zuerst deine E-Mail-Adresse ein.',true);return}try{const {error}=await authClient.auth.resetPasswordForEmail(email,{redirectTo:window.LAST_DROP_SUPABASE_CONFIG?.siteUrl||location.origin+location.pathname});if(error)throw error;authStatus('Falls ein Konto zu dieser Adresse gehört, wurde eine E-Mail zum Zurücksetzen versendet.')}catch(err){authStatus(err?.message||'E-Mail konnte nicht versendet werden.',true)}}
 async function updateRecoveredPassword(){if(!authClient)return;const password=document.getElementById('authNewPassword').value;if(password.length<8){authStatus('Das neue Passwort muss mindestens 8 Zeichen lang sein.',true);return}try{const {error}=await authClient.auth.updateUser({password});if(error)throw error;document.getElementById('authResetPanel').style.display='none';document.getElementById('authNewPassword').value='';authStatus('Passwort aktualisiert.')}catch(err){authStatus(err?.message||'Passwort konnte nicht aktualisiert werden.',true)}}
 async function saveProfileName(){if(!authClient||!currentUser)return;const name=document.getElementById('profileNameEdit').value.trim();if(name.length<3||name.length>16){authStatus('Spielername: 3 bis 16 Zeichen.',true);return}const btn=document.getElementById('profileNameSave');btn.disabled=true;try{const {data,error}=await authClient.rpc('update_profile_name',{p_display_name:name});if(error)throw error;const profile=Array.isArray(data)?data[0]:data;await loadAccountProfile(currentUser);if(profile?.display_name)document.getElementById('playerName').value=profile.display_name;authStatus('Spielername gespeichert.')}catch(err){authStatus(err?.message||'Name konnte nicht gespeichert werden.',true)}finally{btn.disabled=false}}
 async function persistMatchResult(won){if(matchResultSaved)return;matchResultSaved=true;const status=document.getElementById('endStatsStatus');if(!authClient||!currentUser){status.textContent='Gastmodus: Match nicht gespeichert. Melde dich an, um Statistiken und Siegesserien geräteübergreifend zu sichern.';return}try{const eliminations=Math.max(0,Math.min(50,Math.floor(Number(kills)||0)));const {data,error}=await authClient.rpc('record_match_result',{p_won:!!won,p_eliminations:eliminations});if(error)throw error;const profile=Array.isArray(data)?data[0]:data;if(profile)renderAccountProfile(profile,currentUser);else await loadAccountProfile(currentUser);status.textContent='Match-Ergebnis gespeichert und mit deinem LAST DROP Konto synchronisiert.'}catch(err){status.textContent='Match gespielt, aber Cloud-Speicherung fehlgeschlagen: '+(err?.message||'Unbekannter Fehler');status.style.color='#ffb0a7'}}
+
+function setLeaderboardStatus(message,isError=false){
+ const el=document.getElementById('leaderboardStatus');if(el){el.textContent=message;el.style.color=isError?'#ff9b9b':'#b9c9ce'}
+}
+function appendLeaderboardCell(row,value,className=''){
+ const cell=document.createElement('td');if(className)cell.className=className;cell.textContent=String(value);row.appendChild(cell);return cell;
+}
+function renderLeaderboardRows(rows){
+ const body=document.getElementById('leaderboardBody');body.replaceChildren();
+ const empty=document.getElementById('leaderboardEmpty'),table=document.getElementById('leaderboardTable');
+ if(!Array.isArray(rows)||rows.length===0){table.style.display='none';empty.style.display='block';return}
+ table.style.display='table';empty.style.display='none';
+ rows.forEach((entry,index)=>{
+  const row=document.createElement('tr');
+  const rankCell=document.createElement('td'),medal=document.createElement('span');
+  medal.className='rank-medal';medal.textContent=index===0?'🥇':index===1?'🥈':index===2?'🥉':String(entry.place||index+1);
+  rankCell.appendChild(medal);row.appendChild(rankCell);
+  appendLeaderboardCell(row,entry.display_name||'Spieler','rank-player');
+  appendLeaderboardCell(row,Number(entry.wins)||0);
+  appendLeaderboardCell(row,Number(entry.eliminations)||0);
+  appendLeaderboardCell(row,Number(entry.matches_played)||0);
+  appendLeaderboardCell(row,(Number(entry.win_rate)||0).toFixed(1)+'%');
+  appendLeaderboardCell(row,Number(entry.best_win_streak)||0);
+  body.appendChild(row);
+ });
+}
+async function loadLeaderboard(){
+ const refresh=document.getElementById('leaderboardRefresh');if(refresh)refresh.disabled=true;
+ setLeaderboardStatus('Lade Top 20 …');
+ try{
+  if(!authClient)throw new Error('Cloud-Verbindung noch nicht verfügbar. Bitte Seite neu laden.');
+  const {data,error}=await authClient.rpc('get_leaderboard',{p_limit:20});
+  if(error)throw error;
+  renderLeaderboardRows(data||[]);
+  const count=Array.isArray(data)?data.length:0;
+  setLeaderboardStatus(count+' Spieler in der globalen Top-20-Rangliste. Aktualisiert: '+new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}));
+ }catch(err){
+  renderLeaderboardRows([]);document.getElementById('leaderboardTable').style.display='none';document.getElementById('leaderboardEmpty').style.display='none';
+  setLeaderboardStatus('Leaderboard konnte nicht geladen werden: '+(err?.message||'Unbekannter Fehler')+' — SQL-Setup supabase/leaderboard.sql noch ausführen.',true);
+ }finally{if(refresh)refresh.disabled=false}
+}
+function openLeaderboard(){document.getElementById('leaderboardOverlay').style.display='grid';void loadLeaderboard()}
+function closeLeaderboard(){document.getElementById('leaderboardOverlay').style.display='none'}
+
 function initAccountSystem(){const cfg=window.LAST_DROP_SUPABASE_CONFIG||{},url=typeof cfg.url==='string'?cfg.url.trim():'',key=typeof cfg.publishableKey==='string'?cfg.publishableKey.trim():'';document.getElementById('authTabLogin').addEventListener('click',()=>setAuthMode('signin'));document.getElementById('authTabSignup').addEventListener('click',()=>setAuthMode('signup'));document.getElementById('authSubmit').addEventListener('click',handleAuthSubmit);document.getElementById('authForgot').addEventListener('click',sendPasswordReset);document.getElementById('authUpdatePassword').addEventListener('click',updateRecoveredPassword);document.getElementById('profileNameSave').addEventListener('click',saveProfileName);document.getElementById('authSignOut').addEventListener('click',async()=>{if(!authClient)return;const {error}=await authClient.auth.signOut();if(error)authStatus(error.message,true);else{renderAccountProfile(null,null);authStatus('Du wurdest abgemeldet.')}});setAuthMode('signin');if(!url||!key){authStatus('Backend noch nicht verbunden. Nach Einrichtung von Cloudflare Pages und Supabase werden Projekt-URL und Publishable Key hier hinterlegt.');return}if(!window.supabase?.createClient){authStatus('Supabase-Bibliothek konnte nicht geladen werden.',true);return}try{authClient=window.supabase.createClient(url,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});document.getElementById('authSubmit').disabled=false;authStatus('Cloud-Verbindung bereit. Erstelle einen Account oder melde dich an.');authClient.auth.onAuthStateChange((event,session)=>{currentUser=session?.user||null;if(event==='PASSWORD_RECOVERY'){document.getElementById('accountGuestView').style.display='block';document.getElementById('accountProfileView').style.display='none';document.getElementById('authResetPanel').style.display='block';authStatus('Gib hier dein neues Passwort ein.');return}Promise.resolve().then(()=>loadAccountProfile(session?.user||null)).catch(err=>authStatus(err.message,true))});authClient.auth.getSession().then(({data,error})=>{if(error)throw error;if(data.session)loadAccountProfile(data.session.user)}).catch(err=>authStatus(err.message,true))}catch(err){authClient=null;authStatus('Supabase konnte nicht initialisiert werden: '+(err?.message||err),true)}}
 
 document.getElementById('resume').addEventListener('click',resumeGame);
@@ -799,6 +886,11 @@ document.getElementById('pauseRestart').addEventListener('click',e=>{e.preventDe
 document.getElementById('replay').addEventListener('click',()=>{document.getElementById('endOverlay').style.display='none';startNewMatch(gameMode)});
 document.getElementById('mainMenu').addEventListener('click',()=>{document.getElementById('endOverlay').style.display='none';overlay.style.display='grid'});
 initAccountSystem();
+document.getElementById('leaderboardOpenButton').addEventListener('click',openLeaderboard);
+document.getElementById('leaderboardRefresh').addEventListener('click',()=>void loadLeaderboard());
+document.getElementById('leaderboardClose').addEventListener('click',closeLeaderboard);
+document.getElementById('leaderboardOverlay').addEventListener('click',e=>{if(e.target.id==='leaderboardOverlay')closeLeaderboard()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.getElementById('leaderboardOverlay').style.display==='grid')closeLeaderboard()});
 hud();requestAnimationFrame(tick);
 })();
 </script></body></html>
