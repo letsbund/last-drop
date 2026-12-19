@@ -266,18 +266,19 @@ function networkTick(dt){
 }
 const PLAYER_RADIUS=.48;
 function circleRectHit(x,z,cx,cz,hx,hz,r){const qx=Math.max(cx-hx,Math.min(x,cx+hx)),qz=Math.max(cz-hz,Math.min(z,cz+hz));return (x-qx)*(x-qx)+(z-qz)*(z-qz)<r*r}
-function collidesAt(x,z){
- if(x<-73+PLAYER_RADIUS||x>73-PLAYER_RADIUS||z<-73+PLAYER_RADIUS||z>73-PLAYER_RADIUS)return true;
+function circleHouseHit(x,z,o,r){const a=o.rotation||0,dx=x-o.x,dz=z-o.z,lx=dx*Math.cos(a)-dz*Math.sin(a),lz=dx*Math.sin(a)+dz*Math.cos(a),hx=o.w*.5,hz=(o.depth||4)*.5;const qx=Math.max(-hx,Math.min(lx,hx)),qz=Math.max(-hz,Math.min(lz,hz));return (lx-qx)**2+(lz-qz)**2<r*r}
+function collidesAt(x,z,radius=PLAYER_RADIUS){
+ if(x<-73+radius||x>73-radius||z<-73+radius||z>73-radius)return true;
  if(Math.sqrt(((x-28)/12.8)**2+((z+37)/10.4)**2)<1+PLAYER_RADIUS/10)return true;
- if(circleRectHit(x,z,-18,-48,1.45,1.45,PLAYER_RADIUS))return true;
+ if(circleRectHit(x,z,-18,-48,1.45,1.45,radius))return true;
  // Decorative boulders placed by the terrain renderer are solid too.
- for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r;if(Math.hypot(x-bx,z-bz)<.82+PLAYER_RADIUS)return true}
+ for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r;if(Math.hypot(x-bx,z-bz)<.82+radius)return true}
  for(const o of objects){
-  if(o.type==='tree'){if(Math.hypot(x-o.x,z-o.z)<.88+PLAYER_RADIUS)return true}
-  else if(o.type==='house'){if(circleRectHit(x,z,o.x,o.z,Math.hypot(o.w*.5,(o.depth||4)*.5),Math.hypot(o.w*.5,(o.depth||4)*.5),PLAYER_RADIUS+.04))return true}
-  else if(o.type==='rock'){if(Math.hypot(x-o.x,z-o.z)<o.s*.78+PLAYER_RADIUS)return true}
-  else if(o.type==='crate'){if(circleRectHit(x,z,o.x,o.z,.55,.55,PLAYER_RADIUS))return true}
-  else if(o.type==='wall'){if(circleRectHit(x,z,o.x,o.z,1.75,.23,PLAYER_RADIUS))return true}
+  if(o.type==='tree'){if(Math.hypot(x-o.x,z-o.z)<.88+radius)return true}
+  else if(o.type==='house'){if(circleHouseHit(x,z,o,radius+.08))return true}
+  else if(o.type==='rock'){if(Math.hypot(x-o.x,z-o.z)<o.s*.78+radius)return true}
+  else if(o.type==='crate'){if(circleRectHit(x,z,o.x,o.z,.55,.55,radius))return true}
+  else if(o.type==='wall'){if(circleRectHit(x,z,o.x,o.z,1.75,.23,radius))return true}
  }
  return false
 }
@@ -455,15 +456,15 @@ gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.
 drawTerrain(vp);
 for(let i=0;i<24;i++){let a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,terrainY(x,z)+.35,z,1.1,.7,1.25,[.43,.48,.43],vp)}
 // CLEAR LANDMARKS: paved road, dashed markings, lake, shoreline and a lookout tower visible from spawn.
-draw(0,terrainY(0,-39)+.06,-39,7.2,.09,82,[.16,.19,.20],vp);draw(-4.05,terrainY(0,-39)+.08,-39,.55,.055,82,[.58,.48,.31],vp);draw(4.05,terrainY(0,-39)+.08,-39,.55,.055,82,[.58,.48,.31],vp);
-for(let z=1;z>-80;z-=7)draw(0,terrainY(0,z)+.12,z,.16,.025,3.2,[.88,.84,.63],vp);
+for(let z=-1;z>-81;z-=5){const ry=terrainY(0,z);draw(0,ry+.16,z,7.2,.18,5.25,[.16,.19,.20],vp);draw(-3.78,ry+.255,z,.32,.035,5.25,[.58,.48,.31],vp);draw(3.78,ry+.255,z,.32,.035,5.25,[.58,.48,.31],vp)}
+for(let z=0;z>-80;z-=7)draw(0,terrainY(0,z)+.285,z,.16,.035,3.0,[.92,.88,.72],vp);
 drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);for(let i=0;i<48;i++){const a=i*Math.PI*2/48,x=28+Math.cos(a)*13.05,z=-37+Math.sin(a)*10.65;drawRot(x,terrainY(x,z)+.035,z,.95,.055,.72,[.66,.59,.39],vp,-a)}
 const towerY=terrainY(-18,-48);draw(-18,towerY+3,-48,2.4,6,2.4,[.38,.34,.27],vp);draw(-18,towerY+6.2,-48,4.2,.8,4.2,[.25,.23,.20],vp);draw(-18,towerY+8.2,-48,1.1,3.5,1.1,[.28,.30,.29],vp);draw(-18,towerY+10.2,-48,2.2,.35,2.2,[.78,.65,.34],vp);
 for(let o of objects){const gy=terrainY(o.x,o.z);if(o.type==='tree'){const sc=o.scale||1;drawSphere(o.x,gy+.08,o.z,1.05*sc,.12,1.05*sc,[.10,.18,.11],vp);draw(o.x,gy+1.05*sc,o.z,.34*sc,2.1*sc,.34*sc,[.29,.17,.10],vp);drawSphere(o.x,gy+2.55*sc,o.z,1.48*sc,1.72*sc,1.42*sc,[.10,.34,.15],vp);drawSphere(o.x-.72*sc,gy+2.72*sc,o.z+.12,.92*sc,1.12*sc,.94*sc,[.12,.40,.17],vp);drawSphere(o.x+.72*sc,gy+3.02*sc,o.z-.08,.88*sc,1.18*sc,.9*sc,[.14,.43,.18],vp);drawSphere(o.x+.08,gy+3.72*sc,o.z+.08,.72*sc,.92*sc,.76*sc,[.18,.47,.20],vp)}else if(o.type==='house'){const rot=o.rotation||0,base=o.variant===1?[.72,.60,.43]:o.variant===2?[.55,.59,.58]:o.variant===3?[.72,.48,.34]:[.68,.56,.40],roof=o.variant===2?[.22,.27,.31]:o.variant===3?[.26,.31,.36]:o.variant===1?[.35,.20,.13]:[.43,.18,.14];drawRot(o.x,gy+o.h/2,o.z,o.w,o.h,o.depth||4.0,base,vp,rot);
-const roofY=gy+o.h+.72,half=(o.w+1.05)*.29,dep=(o.depth||4)+.55,tilt=o.variant===1?.38:.46;
-drawRoofPanel(o.x-Math.cos(rot)*half*.5,roofY,o.z+Math.sin(rot)*half*.5,half*1.08,.16,dep,roof,vp,rot,-tilt);
-drawRoofPanel(o.x+Math.cos(rot)*half*.5,roofY,o.z-Math.sin(rot)*half*.5,half*1.08,.16,dep,roof,vp,rot,tilt);
-drawRot(o.x,roofY+.28,o.z,.15,.12,dep+.1,roof,vp,rot);
+const roofY=gy+o.h+.16,dep=(o.depth||4)+.65;
+// Stable single-piece flat roof: avoids the previous unstable pair of rotated gable panels.
+drawRot(o.x,roofY,o.z,o.w+.65,.28,dep,roof,vp,rot);
+drawRot(o.x,roofY+.17,o.z,o.w+.78,.06,dep+.12,[Math.min(1,roof[0]*1.18),Math.min(1,roof[1]*1.18),Math.min(1,roof[2]*1.18)],vp,rot);
 const fx=o.x+Math.sin(rot)*((o.depth||4)*.5+.04),fz=o.z-Math.cos(rot)*((o.depth||4)*.5+.04);
 drawRot(fx-o.w*.23,gy+o.h*.62,fz,.72,.78,.07,[.15,.48,.66],vp,rot);drawRot(fx+o.w*.23,gy+o.h*.62,fz,.72,.78,.07,[.15,.48,.66],vp,rot);
 drawRot(fx,gy+o.h*.29,fz-.055,.72,1.12,.13,[.22,.13,.09],vp,rot);
@@ -486,7 +487,7 @@ for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;
  if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;SFX.land();}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
  yaw-=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch-lookDY));lookDX=0;lookDY=0;
- if(reload>0){reload-=dt;if(reload<=0){ammo=30;toast('MAGAZIN VOLL')}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){b.x+=x/d*1.65*dt;b.z+=z/d*1.65*dt}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<.42)hurt(rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}render();drawMinimap();requestAnimationFrame(tick)}
+ if(reload>0){reload-=dt;if(reload<=0){ammo=30;toast('MAGAZIN VOLL')}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){const stepX=x/d*1.65*dt,stepZ=z/d*1.65*dt;const nx=b.x+stepX,nz=b.z+stepZ;if(!collidesAt(nx,b.z,.42))b.x=nx;if(!collidesAt(b.x,nz,.42))b.z=nz}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<.42)hurt(rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}render();drawMinimap();requestAnimationFrame(tick)}
 hud();requestAnimationFrame(tick);
 })();
 </script></body></html>
