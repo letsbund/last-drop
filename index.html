@@ -218,11 +218,10 @@ placeBatch(13,(x,z)=>({type:'house',x,z,w:seeded(3.8,6.2),h:seeded(3.2,5.2),vari
 placeBatch(54,(x,z)=>({type:'tree',x,z,scale:seeded(.82,1.22),variant:Math.floor(mapRand()*3)}),1.9,68,1);
 placeBatch(27,(x,z)=>({type:'rock',x,z,s:seeded(.45,1.05)}),1.1,66,1);
 placeBatch(18,(x,z)=>({type:'crate',x,z}),.95,62,1);
-let bots=[];for(let i=0;i<12;i++){let a=Math.random()*Math.PI*2,r=rand(17,43);bots.push({x:Math.cos(a)*r,z:Math.sin(a)*r,hp:i===0?1000:100,maxHp:i===0?1000:100,boss:i===0,alive:true,cd:rand(1,3)})}
+let bots=[],initialBots=[];
 const initialObjects=objects.map(o=>({...o}));
-const initialBots=bots.map(b=>({...b}));
 let buildRotation=0;
-let px=0,pz=0,yaw=0,pitch=0,hp=100,shield=50,ammo=30,kills=0,elapsed=0,zoneR=48,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false;
+let px=0,pz=0,yaw=0,pitch=0,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=48,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false;
 const weaponDefs=[{id:'rifle',name:'RIFLE',damage:36,head:1,rate:.12,mag:30,reserve:180},{id:'shotgun',name:'SHOTGUN',damage:95,head:1.15,rate:.72,mag:5,reserve:30},{id:'smg',name:'SMG',damage:19,head:1,rate:.075,mag:40,reserve:240},{id:'sniper',name:'SNIPER',damage:105,head:1,rate:1.05,mag:5,reserve:25},{id:'pistol',name:'PISTOLE',damage:28,head:1,rate:.24,mag:15,reserve:90}];let inventory=[{...weaponDefs[0]} ,null,null,null,null],activeSlot=0,shotCooldown=0,medkits=1,shieldPotions=1,lootDrops=[],openedChests=new Set();
 let netPeer=null,netHost=false,netRole='solo',netHostId=null,netHostConn=null,netConnections=new Map(),remotePlayers={},localPlayerId=null,localPlayerName='Spieler',networkClock=0,multiplayerActive=false;
 
@@ -286,6 +285,33 @@ function collidesAt(x,z,radius=PLAYER_RADIUS){
  return false
 }
 function movePlayer(dx,dz){const nx=Math.max(-73,Math.min(73,px+dx)),nz=Math.max(-73,Math.min(73,pz+dz));if(!collidesAt(nx,pz))px=nx;if(!collidesAt(px,nz))pz=nz}
+// Spawn bots only on clear, reachable ground. The old random spawn ignored buildings,
+// trees and rocks, so some NPCs could begin embedded inside map geometry.
+function createBotSpawns(){
+ bots.length=0;
+ const occupied=[];
+ for(let i=0;i<12;i++){
+  let spot=null;
+  for(let tries=0;tries<900;tries++){
+   const a=Math.random()*Math.PI*2,r=rand(19,53),x=Math.cos(a)*r,z=Math.sin(a)*r;
+   if(collidesAt(x,z,.72)||Math.hypot(x,z)<16)continue;
+   if(occupied.some(p=>Math.hypot(x-p.x,z-p.z)<5.2))continue;
+   spot={x,z};break;
+  }
+  // Deterministic clear fallback locations if a heavily populated seed exhausts random tries.
+  if(!spot){
+   for(let ring=0;ring<5&&!spot;ring++)for(let j=0;j<32&&!spot;j++){
+    const a=(j/32)*Math.PI*2,x=Math.cos(a)*(56-ring*2),z=Math.sin(a)*(56-ring*2);
+    if(!collidesAt(x,z,.72)&&!occupied.some(p=>Math.hypot(x-p.x,z-p.z)<4.5))spot={x,z};
+   }
+  }
+  if(!spot)continue;
+  occupied.push(spot);
+  bots.push({x:spot.x,z:spot.z,hp:i===0?1000:100,maxHp:i===0?1000:100,boss:i===0,alive:true,cd:rand(1,3)});
+ }
+ initialBots=bots.map(b=>({...b}));
+}
+createBotSpawns();
 function resize(){let d=Math.min(devicePixelRatio||1,1.7);canvas.width=innerWidth*d;canvas.height=innerHeight*d;gl.viewport(0,0,canvas.width,canvas.height)}addEventListener('resize',resize);resize();
 function toast(s){let e=document.getElementById('toast');e.textContent=s;setTimeout(()=>{if(e.textContent===s)e.textContent=''},1200)}
 function hud(){document.getElementById('hp').textContent=Math.ceil(hp);document.getElementById('sh').textContent=Math.ceil(shield);document.getElementById('hpb').style.width=hp+'%';document.getElementById('shb').style.width=(shield*2)+'%';const w=inventory[activeSlot];document.getElementById('ammo').textContent=w?(w.ammo+' / '+w.reserve):'—';document.getElementById('ammo').style.color=w&&w.ammo===0?'#ff7777':'#ffffff';document.getElementById('kills').textContent=kills;document.getElementById('left').textContent=1+bots.filter(b=>b.alive).length;for(let i=0;i<5;i++){const e=document.getElementById('slot'+(i+1)),v=inventory[i];e.classList.toggle('active',i===activeSlot);e.innerHTML=(i+1)+'<br>'+(v?v.name:'<small>LEER</small>')}const boss=bots.find(b=>b.boss&&b.alive);document.getElementById('bossHud').style.display=boss?'block':'none';if(boss){document.getElementById('bossHpText').textContent=Math.ceil(boss.hp)+' / '+boss.maxHp;document.getElementById('bossFill').style.width=Math.max(0,boss.hp/boss.maxHp*100)+'%'}}
@@ -320,7 +346,7 @@ function startNewMatch(){
  // Reset the existing game state in-place; no page reload or lost event handlers.
  objects.splice(0,objects.length,...initialObjects.map(o=>({...o})));
  bots.splice(0,bots.length,...initialBots.map(b=>({...b})));
- px=0;pz=0;yaw=0;pitch=0;hp=100;shield=50;ammo=30;kills=0;elapsed=0;zoneR=48;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
+ px=0;pz=0;yaw=0;pitch=0;hp=100;shield=50;ammo=30;kills=0;killBoostLevel=0;killBoostTimer=0;elapsed=0;zoneR=48;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
  reload=0;buildRotation=0;inventory=[{...weaponDefs[0]},null,null,null,null];activeSlot=0;shotCooldown=0;medkits=1;shieldPotions=1;lootDrops=[];openedChests.clear();builds=6;keys={};lookDX=0;lookPitchDelta=0;fire=false;jumpHeight=0;jumpVelocity=0;grounded=true;
  hud();
  document.getElementById('hud').appendChild(document.getElementById('audioPanel'));document.getElementById('audioPanel').style.display='none';overlay.classList.remove('pause-open');overlay.style.display='none';
@@ -340,7 +366,7 @@ function showShot(){
 function shoot(){const w=inventory[activeSlot];if(!started||reload>0||shotCooldown>0||!w)return;if(w.ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}w.ammo--;shotCooldown=w.rate;showShot();SFX.shot();hud();
 let best=null,bestT=Infinity,bestZone='body';const aimX=Math.sin(yaw),aimZ=-Math.cos(yaw),raySlope=Math.tan(pitch);
 for(let b of bots){if(!b.alive)continue;let dx=b.x-px,dz=b.z-pz,along=dx*aimX+dz*aimZ;if(along<=0||along>75)continue;let side=Math.abs(dx*aimZ-dz*aimX);if(side>.62)continue;let rayY=1.55+raySlope*along,headLow=b.boss?2.58:1.72,headHigh=b.boss?3.34:2.35,bodyHigh=b.boss?2.5:1.72,zone=rayY>headLow&&rayY<headHigh?'head':rayY>.48&&rayY<=bodyHigh?'body':rayY>.12&&rayY<=.48?'legs':null;if(!zone)continue;let radius=zone==='head'?(b.boss?.58:.39):zone==='body'?(b.boss?.78:.62):.48;if(side>radius)continue;if(along<bestT){best=b;bestT=along;bestZone=zone}}
-if(best){SFX.hit();let damage=w.damage;if(bestZone==='head'){damage=best.boss?Math.round(damage*2.2):9999;toast(best.boss?'BOSS HEADSHOT!':'HEADSHOT — ONE SHOT!')}else if(bestZone==='legs')damage*=.72;best.hp-=damage;if(best.hp<=0){best.hp=0;best.alive=false;kills++;SFX.elim();toast(best.boss?'BOSS ELIMINIERT!':'ELIMINATION +1');const dropType=best.boss?'legendary':'ammo';lootDrops.push({x:best.x,z:best.z,type:dropType,amount:best.boss?1:45})}else if(best.boss)toast('BOSS '+Math.ceil(best.hp)+' HP')}hud()}
+if(best){SFX.hit();let damage=w.damage;if(bestZone==='head'){damage=best.boss?Math.round(damage*2.2):9999;toast(best.boss?'BOSS HEADSHOT!':'HEADSHOT — ONE SHOT!')}else if(bestZone==='legs')damage*=.72;best.hp-=damage;if(best.hp<=0){best.hp=0;best.alive=false;kills++;killBoostLevel=Math.min(3,killBoostLevel+1);killBoostTimer=10;SFX.elim();toast(best.boss?'BOSS ELIMINIERT! SPEED-BOOST!':'ELIMINATION +1 • SPEED-BOOST!');const dropType=best.boss?'legendary':'ammo';lootDrops.push({x:best.x,z:best.z,type:dropType,amount:best.boss?1:45})}else if(best.boss)toast('BOSS '+Math.ceil(best.hp)+' HP')}hud()}
 function reloadGun(){const w=inventory[activeSlot];if(w&&w.ammo<w.mag&&w.reserve>0&&!reload){SFX.reload();reload=activeSlot===1?1.9:1.4;toast('NACHLADEN…')}}
 function switchWeapon(slot){if(slot<0||slot>4||!inventory[slot])return;activeSlot=slot;hud();toast(inventory[slot].name+' AUSGERÜSTET')}
 function interact(){let chest=objects.filter(o=>o.type==='crate'&&!openedChests.has(o)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0];if(chest&&Math.hypot(chest.x-px,chest.z-pz)<3.2){openedChests.add(chest);const roll=Math.random();if(roll<.34)lootDrops.push({x:chest.x,z:chest.z,type:'weapon',weapon:weaponDefs[Math.floor(Math.random()*4)+1]});else if(roll<.68)lootDrops.push({x:chest.x,z:chest.z,type:'medkit',amount:1});else if(roll<.84)lootDrops.push({x:chest.x,z:chest.z,type:'shield',amount:1});else lootDrops.push({x:chest.x,z:chest.z,type:'ammo',amount:60});SFX.pickup();toast('TRUHE GEÖFFNET! LOOT IST DRAUSSEN');return}let d=lootDrops.findIndex(l=>Math.hypot(l.x-px,l.z-pz)<2.6);if(d>=0){let l=lootDrops.splice(d,1)[0];if(l.type==='weapon'){let slot=inventory.findIndex(v=>!v);if(slot<0)slot=activeSlot;inventory[slot]={...l.weapon};switchWeapon(slot)}else if(l.type==='medkit'){medkits+=l.amount;toast('MEDKIT AUFGENOMMEN')}else if(l.type==='shield'){shieldPotions+=l.amount;toast('Schildtrank aufgenommen')}else if(l.type==='legendary'){medkits++;shieldPotions++;lootDrops.push({x:l.x+.5,z:l.z,type:'ammo',amount:120});toast('BOSS-LOOT!')}else if(l.type==='ammo'){inventory.forEach(v=>{if(v)v.reserve+=l.amount});toast('MUNITION AUFGENOMMEN')}SFX.pickup();hud();return}toast('NICHTS IN REICHWEITE')}
@@ -514,7 +540,7 @@ for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;
  if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;SFX.land();}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
  yaw+=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch+lookPitchDelta));lookDX=0;lookPitchDelta=0;
- if(shotCooldown>0)shotCooldown=Math.max(0,shotCooldown-dt);if(reload>0){reload-=dt;if(reload<=0){const w=inventory[activeSlot];if(w){const n=Math.min(w.mag-w.ammo,w.reserve);w.ammo+=n;w.reserve-=n;toast('MAGAZIN VOLL')}hud()}}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=keys.shift?10:6.5;let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){const botSpeed=b.boss?1.05:1.65,stepX=x/d*botSpeed*dt,stepZ=z/d*botSpeed*dt;const nx=b.x+stepX,nz=b.z+stepZ;if(!collidesAt(nx,b.z,.42))b.x=nx;if(!collidesAt(b.x,nz,.42))b.z=nz}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<(b.boss?.62:.42))hurt(b.boss?rand(11,19):rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}updateInteractHint();render();drawMinimap();requestAnimationFrame(tick)}
+ if(shotCooldown>0)shotCooldown=Math.max(0,shotCooldown-dt);if(reload>0){reload-=dt;if(reload<=0){const w=inventory[activeSlot];if(w){const n=Math.min(w.mag-w.ammo,w.reserve);w.ammo+=n;w.reserve-=n;toast('MAGAZIN VOLL')}hud()}}if(killBoostTimer>0){killBoostTimer=Math.max(0,killBoostTimer-dt);if(killBoostTimer===0)killBoostLevel=0}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=(keys.shift?10:6.5)*(killBoostTimer>0?1+killBoostLevel*.12:1);let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;for(let b of bots){if(!b.alive)continue;let x=px-b.x,z=pz-b.z,d=Math.hypot(x,z);if(d>5){const botSpeed=b.boss?1.05:1.65,stepX=x/d*botSpeed*dt,stepZ=z/d*botSpeed*dt;const nx=b.x+stepX,nz=b.z+stepZ;if(!collidesAt(nx,b.z,.42))b.x=nx;if(!collidesAt(b.x,nz,.42))b.z=nz}b.cd-=dt;if(d<28&&b.cd<=0){b.cd=1.5+Math.random()*1.5;if(Math.random()<(b.boss?.62:.42))hurt(b.boss?rand(11,19):rand(4,9))}}if(elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const outside=Math.hypot(px,pz)>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-Math.hypot(px,pz)<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');hud()}updateInteractHint();render();drawMinimap();requestAnimationFrame(tick)}
 hud();requestAnimationFrame(tick);
 })();
 </script></body></html>
