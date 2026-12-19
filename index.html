@@ -1272,7 +1272,7 @@ for(let i=0;i<100;i++){let a=i/100*Math.PI*2;draw(Math.cos(a)*zoneR,.12,Math.sin
 for(let bot of bots)if(bot.alive){
  const by=terrainY(bot.x,bot.z),aim=Math.atan2(px-bot.x,-(pz-bot.z));
  if(bot.boss)drawOverlordCharacter(bot,by,aim,vp);
- else if(bot.role==='ASSAULT'&&!bot.trainingDummy)drawAssaultCharacter(bot,by,aim,vp);
+ else if(!bot.trainingDummy)drawAssaultCharacter(bot,by,aim,vp);
  else drawGenericBotCharacter(bot,by,aim,vp);
 }
 for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.sin(p.yaw||0),fz=-Math.cos(p.yaw||0),rx=Math.cos(p.yaw||0),rz=Math.sin(p.yaw||0);draw(p.x,py+.78,p.z,.78,1.02,.48,[.08,.48,.68],vp);draw(p.x,py+1.55,p.z,.72,.62,.62,[.06,.31,.52],vp);draw(p.x,py+1.98,p.z,.58,.38,.58,[.12,.42,.66],vp);draw(p.x,py+2.14,p.z,.54,.12,.54,[.07,.15,.23],vp);draw(p.x-rx*.48,py+.86,p.z-rz*.48,.27,.78,.3,[.07,.32,.49],vp);draw(p.x+rx*.48,py+.86,p.z+rz*.48,.27,.78,.3,[.07,.32,.49],vp);drawRot(p.x+fx*.55,py+1.02,p.z+fz*.55,.14,.14,.82,[.12,.14,.16],vp,Math.PI-(p.yaw||0))}
