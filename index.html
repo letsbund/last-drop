@@ -444,23 +444,137 @@ function movePlayer(dx,dz){const nx=Math.max(-73,Math.min(73,px+dx)),nz=Math.max
 // Spawn bots only on clear, reachable ground. The old random spawn ignored buildings,
 // trees and rocks, so some NPCs could begin embedded inside map geometry.
 const botLoadouts=[
- {role:'ASSAULT',weaponId:'rifle',weaponClass:'rifle',preferredRange:15,rangeMax:36,moveSpeed:2.05,accuracy:.48,fireInterval:.56,attackDamage:6.5,outfit:[.12,.28,.38]},
- {role:'RUSHER',weaponId:'smg',weaponClass:'smg',preferredRange:9,rangeMax:22,moveSpeed:2.55,accuracy:.43,fireInterval:.34,attackDamage:3.5,outfit:[.18,.34,.25]},
- {role:'BREACHER',weaponId:'pump',weaponClass:'shotgun',preferredRange:6.5,rangeMax:15,moveSpeed:2.28,accuracy:.52,fireInterval:.92,attackDamage:8.5,outfit:[.36,.25,.16]},
- {role:'MARKSMAN',weaponId:'dmr',weaponClass:'sniper',preferredRange:23,rangeMax:48,moveSpeed:1.75,accuracy:.57,fireInterval:1.08,attackDamage:11.5,outfit:[.28,.29,.34]},
- {role:'FLANKER',weaponId:'tacticalsmg',weaponClass:'smg',preferredRange:11,rangeMax:27,moveSpeed:2.7,accuracy:.42,fireInterval:.38,attackDamage:3.2,outfit:[.38,.22,.18]},
- {role:'SCOUT',weaponId:'scar',weaponClass:'rifle',preferredRange:18,rangeMax:39,moveSpeed:2.18,accuracy:.49,fireInterval:.62,attackDamage:7,outfit:[.20,.29,.32]}
+ {role:'ASSAULT',weaponId:'rifle',weaponClass:'rifle',preferredRange:14,rangeMax:29,moveSpeed:2.05,accuracy:.48,fireInterval:.56,attackDamage:6.5,outfit:[.12,.28,.38]},
+ {role:'RUSHER',weaponId:'smg',weaponClass:'smg',preferredRange:8,rangeMax:18,moveSpeed:2.55,accuracy:.43,fireInterval:.34,attackDamage:3.5,outfit:[.18,.34,.25]},
+ {role:'BREACHER',weaponId:'pump',weaponClass:'shotgun',preferredRange:6,rangeMax:11,moveSpeed:2.28,accuracy:.52,fireInterval:.92,attackDamage:8.5,outfit:[.36,.25,.16]},
+ {role:'MARKSMAN',weaponId:'dmr',weaponClass:'sniper',preferredRange:20,rangeMax:34,moveSpeed:1.75,accuracy:.57,fireInterval:1.08,attackDamage:11.5,outfit:[.28,.29,.34]},
+ {role:'FLANKER',weaponId:'tacticalsmg',weaponClass:'smg',preferredRange:10,rangeMax:21,moveSpeed:2.7,accuracy:.42,fireInterval:.38,attackDamage:3.2,outfit:[.38,.22,.18]},
+ {role:'SCOUT',weaponId:'scar',weaponClass:'rifle',preferredRange:17,rangeMax:30,moveSpeed:2.18,accuracy:.49,fireInterval:.62,attackDamage:7,outfit:[.20,.29,.32]}
 ];
 function createCombatBot(x,z,index){
- if(index===0)return{x,z,boss:true,role:'BOSS',weaponId:'heavy',weaponClass:'rifle',hp:1450,maxHp:1450,shield:100,maxShield:100,alive:true,preferredRange:13,rangeMax:42,moveSpeed:2.35,accuracy:.66,fireInterval:.58,attackDamage:10.5,fireTimer:1.1,cd:0,strafeDir:1,strafeTimer:1.3,dodgeTimer:0,dodgeDir:-1,duckTimer:0,duckCooldown:1.5,dashTimer:0,dashCooldown:5.5,muzzleFlash:0,enraged:false,outfit:[.40,.10,.12]};
+ if(index===0)return{x,z,boss:true,role:'BOSS',weaponId:'heavy',weaponClass:'rifle',hp:1450,maxHp:1450,shield:100,maxShield:100,alive:true,preferredRange:13,rangeMax:34,moveSpeed:2.35,accuracy:.66,fireInterval:.58,attackDamage:10.5,fireTimer:1.1,cd:0,strafeDir:1,strafeTimer:1.3,dodgeTimer:0,dodgeDir:-1,duckTimer:0,duckCooldown:1.5,dashTimer:0,dashCooldown:5.5,muzzleFlash:0,enraged:false,outfit:[.40,.10,.12]};
  const loadout={...botLoadouts[(index-1)%botLoadouts.length]};
  return{x,z,...loadout,hp:125,maxHp:125,shield:25,maxShield:25,alive:true,fireTimer:rand(.35,1.1),strafeDir:Math.random()<.5?-1:1,strafeTimer:rand(.65,1.7),dodgeTimer:0,dodgeDir:Math.random()<.5?-1:1,duckTimer:0,duckCooldown:rand(1.2,3.8),dashTimer:0,dashCooldown:0,muzzleFlash:0,enraged:false,cd:0};
 }
-function botLineOfSight(x,z){
- const dx=px-x,dz=pz-z,d=Math.hypot(dx,dz),steps=Math.max(3,Math.ceil(d/2.1));
- for(let i=1;i<steps;i++){const t=i/steps;if(collidesAt(x+dx*t,z+dz*t,.12))return false;}
- return true;
+// Shared 3D world-ray collision for player bullets and NPC fire.
+// Test the actual rendered obstacle volumes, not sparse horizontal movement samples.
+function pointInOrientedBox(x,z,cx,cz,halfX,halfZ,rotation=0,pad=0){
+ const dx=x-cx,dz=z-cz,c=Math.cos(rotation),s=Math.sin(rotation);
+ const lx=dx*c-dz*s,lz=dx*s+dz*c;
+ return Math.abs(lx)<=halfX+pad&&Math.abs(lz)<=halfZ+pad;
 }
+function insideEllipsoid(dx,dy,dz,rx,ry,rz){
+ return (dx/rx)**2+(dy/ry)**2+(dz/rz)**2<=1;
+}
+function shotBlockedAt(x,z,worldY,pad=.045){
+ const towerBase=terrainY(-18,-48),towerY=worldY-towerBase;
+ if(pointInOrientedBox(x,z,-18,-48,1.2,1.2,0,pad)&&towerY>=-pad&&towerY<=6.05+pad)return true;
+ if(pointInOrientedBox(x,z,-18,-48,2.1,2.1,0,pad)&&towerY>=5.8-pad&&towerY<=6.65+pad)return true;
+ if(Math.abs(x+18)<=.62+pad&&Math.abs(z+48)<=.62+pad&&towerY>=6.3&&towerY<=10.1)return true;
+ if(pointInOrientedBox(x,z,-18,-48,1.12,1.12,0,pad)&&towerY>=9.95&&towerY<=10.55)return true;
+ // Decorative boulders around the island spawn.
+ for(let i=0;i<24;i++){
+  const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r,base=terrainY(bx,bz);
+  if(insideEllipsoid(x-bx,worldY-(base+.35),z-bz,1.1+pad,.7+pad,1.25+pad))return true;
+ }
+ for(const o of objects){
+  const base=terrainY(o.x,o.z),localY=worldY-base,dx=x-o.x,dz=z-o.z;
+  if(localY<-.06||localY>30)continue;
+  if(o.type==='house'){
+   if(pointInOrientedBox(x,z,o.x,o.z,o.w*.5,(o.depth||4)*.5,o.rotation||0,pad)&&localY<=o.h+.48+pad)return true;
+   if((o.variant===1||o.variant===3)&&Math.abs(dx-o.w*.29)<=.28+pad&&Math.abs(dz-.72)<=.30+pad&&localY<=o.h+2.25+pad)return true;
+  }else if(o.type==='tree'){
+   const sc=o.scale||1;
+   if(Math.hypot(dx,dz)<=.34*sc+pad&&localY<=2.18*sc+pad)return true;
+   if(insideEllipsoid(dx,localY-2.55*sc,dz,1.48*sc+pad,1.72*sc+pad,1.42*sc+pad))return true;
+   if(insideEllipsoid(dx+.72*sc,localY-2.72*sc,dz-.12, .92*sc+pad,1.12*sc+pad,.94*sc+pad))return true;
+   if(insideEllipsoid(dx-.72*sc,localY-3.02*sc,dz+.08, .88*sc+pad,1.18*sc+pad,.90*sc+pad))return true;
+   if(insideEllipsoid(dx-.08,localY-3.72*sc,dz-.08,.72*sc+pad,.92*sc+pad,.76*sc+pad))return true;
+  }else if(o.type==='rock'){
+   const sc=o.s||.7;
+   if(insideEllipsoid(dx,localY-.43*sc,dz,1.22*sc+pad,.72*sc+pad,sc+pad))return true;
+   if(insideEllipsoid(dx+.16*sc,localY-.72*sc,dz-.08*sc,.72*sc+pad,.48*sc+pad,.70*sc+pad))return true;
+  }else if(o.type==='crate'){
+   if(pointInOrientedBox(x,z,o.x,o.z,.525,.525,0,pad)&&localY<=1.12+pad)return true;
+  }else if(o.type==='wall'){
+   if(pointInOrientedBox(x,z,o.x,o.z,1.75,.175,o.rotation||0,pad)&&localY<=3.02+pad)return true;
+  }
+ }
+ return false;
+}
+function worldRayBlocked(x0,z0,x1,z1,y0,y1,step=.16){
+ const dx=x1-x0,dz=z1-z0,dy=y1-y0,d=Math.hypot(dx,dz);
+ if(d<.30)return false;
+ const steps=Math.max(2,Math.ceil(d/step));
+ for(let i=1;i<steps;i++){
+  const t=i/steps,x=x0+dx*t,z=z0+dz*t,worldY=y0+dy*t;
+  if(shotBlockedAt(x,z,worldY))return true;
+ }
+ return false;
+}
+function botLineOfSight(bot){
+ const dx=px-bot.x,dz=pz-bot.z,d=Math.hypot(dx,dz);
+ if(d>(bot.rangeMax||30)||d<.1)return false;
+ const shooterY=terrainY(bot.x,bot.z)+(bot.boss?1.24:.92);
+ const targetY=terrainY(px,pz)+1.12;
+ return !worldRayBlocked(bot.x,bot.z,px,pz,shooterY,targetY,.14);
+}
+function getBotHitZones(bot){
+ const crouched=bot.duckTimer>0;
+ const torsoCenter=(bot.boss?1.05:.78)-(crouched?.34:0);
+ const torsoHeight=bot.boss?1.38:(crouched?.82:1.02);
+ const headCenter=(bot.boss?2.72:1.96)-(crouched?.459:0);
+ const headHalfHeight=bot.boss?.30:.245;
+ const bodyLow=Math.max(.04,torsoCenter-torsoHeight*.5);
+ const bodyHigh=torsoCenter+torsoHeight*.5;
+ return [
+  {zone:'head',low:headCenter-headHalfHeight,high:headCenter+headHalfHeight,radius:bot.boss?.45:.35},
+  {zone:'body',low:Math.max(bodyLow,torsoCenter-.18),high:bodyHigh,radius:bot.boss?.68:(crouched?.62:.59)},
+  {zone:'legs',low:0,high:Math.max(.24,torsoCenter-.12),radius:bot.boss?.48:.40}
+ ];
+}
+function rayCylinderZoneEntry(along,side,radius,rayOriginY,raySlope,groundY,low,high){
+ if(side>radius)return null;
+ const halfChord=Math.sqrt(Math.max(0,radius*radius-side*side));
+ const near=Math.max(0,along-halfChord),far=along+halfChord;
+ if(far<near)return null;
+ if(Math.abs(raySlope)<.00001){
+  const localY=rayOriginY-groundY;
+  return localY>=low&&localY<=high?near:null;
+ }
+ const tA=(groundY+low-rayOriginY)/raySlope,tB=(groundY+high-rayOriginY)/raySlope;
+ const verticalNear=Math.min(tA,tB),verticalFar=Math.max(tA,tB);
+ const entry=Math.max(near,verticalNear),exit=Math.min(far,verticalFar);
+ return entry<=exit&&entry>=0?entry:null;
+}
+function weaponMaxRange(weapon){
+ const ranges={rifle:44,pump:14,tactical:16,heavy:18,smg:25,tacticalsmg:26,burst:42,scar:48,sniper:62,dmr:49,pistol:30};
+ return ranges[weapon?.id]||42;
+}
+function findShotTarget(shotYaw,shotPitch,maxRange){
+ const dirX=Math.sin(shotYaw),dirZ=-Math.cos(shotYaw),slope=Math.tan(shotPitch);
+ const eyeY=terrainY(px,pz)+1.55+jumpHeight,candidates=[];
+ for(const bot of bots){
+  if(!bot.alive)continue;
+  const dx=bot.x-px,dz=bot.z-pz,along=dx*dirX+dz*dirZ;
+  if(along<=0||along>maxRange+1.0)continue;
+  const side=Math.abs(dx*dirZ-dz*dirX),groundY=terrainY(bot.x,bot.z);
+  let candidate=null;
+  for(const zone of getBotHitZones(bot)){
+   const entry=rayCylinderZoneEntry(along,side,zone.radius,eyeY,slope,groundY,zone.low,zone.high);
+   if(entry!==null&&entry<=maxRange&&(!candidate||entry<candidate.distance))candidate={bot,zone:zone.zone,distance:entry,groundY};
+  }
+  if(candidate)candidates.push(candidate);
+ }
+ candidates.sort((a,b)=>a.distance-b.distance);
+ for(const candidate of candidates){
+  const hitX=px+dirX*candidate.distance,hitZ=pz+dirZ*candidate.distance;
+  const hitY=eyeY+slope*candidate.distance;
+  if(!worldRayBlocked(px,pz,hitX,hitZ,eyeY,hitY,.12))return candidate;
+ }
+ return null;
+}
+
 function moveCombatBot(bot,dx,dz){
  const ox=bot.x,oz=bot.z;
  if(!collidesAt(bot.x+dx,bot.z,.4))bot.x+=dx;
