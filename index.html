@@ -815,7 +815,7 @@ function drawWeaponCylinder(x,y,z,diameter,length,color,vp,angle){drawWeaponMesh
 // first-person weapon models above. Each filled SVG part is triangulated and
 // extruded, so the floor pickup is a real low-poly 3D object, not a billboard.
 function parseWeaponSvgPath(d){
- const tokens=d.match(/[MLQZmlqz]|[-+]?(?:\\d*\\.)?\\d+(?:e[-+]?\\d+)?/gi)||[];
+ const tokens=d.match(/[MLQZmlqz]|[-+]?(?:\d*\.)?\d+(?:e[-+]?\d+)?/gi)||[];
  const paths=[];let points=[],i=0,cmd='',current={x:0,y:0},startPoint=null;
  const number=()=>Number(tokens[i++]);
  const finish=()=>{if(points.length>=3)paths.push(points);points=[]};
