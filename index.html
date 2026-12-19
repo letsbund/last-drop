@@ -71,7 +71,7 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 <div style="display:flex;justify-content:center;gap:18px;align-items:center;flex-wrap:wrap;margin:14px 0;color:#e5edf0;font-size:14px">
 <label>X-Empfindlichkeit <input id="sensX" type="range" min="20" max="200" value="100" style="vertical-align:middle;accent-color:#dcff79"></label>
 <label>Y-Empfindlichkeit <input id="sensY" type="range" min="20" max="200" value="100" style="vertical-align:middle;accent-color:#dcff79"></label>
-<label><input id="invertY" type="checkbox" style="accent-color:#dcff79;vertical-align:middle"> Maus-Y-Achse invertieren</label>
+<label><input id="invertY" type="checkbox" style="accent-color:#dcff79;vertical-align:middle"> Maus-Y-Achse invertieren <b id="invertYLabel" style="color:#dcff79">Maus-Y: NORMAL</b></label>
 </div>
 <small style="display:block;color:#aabac2;margin-bottom:12px">Fortnite-inspirierte Maussteuerung: X/Y getrennt einstellbar, Y-Invertierung standardmäßig AUS. ESC öffnet die Pause.</small>
 <div id="lobbyTools">
@@ -314,6 +314,7 @@ function finish(win){
  document.getElementById('replay').addEventListener('click',startNewMatch);
 }
 function startNewMatch(){
+ applyMouseSettings();
  // Reset the existing game state in-place; no page reload or lost event handlers.
  objects.splice(0,objects.length,...initialObjects.map(o=>({...o})));
  bots.splice(0,bots.length,...initialBots.map(b=>({...b})));
@@ -348,9 +349,20 @@ function build(){if(builds<=0){toast('KEINE BAUTEILE');return}let x=px+Math.sin(
 let lookDX=0,lookDY=0;
 let mouseSensitivityX=1,mouseSensitivityY=1,invertY=false;
 const BASE_LOOK_SENS=.0022;
-document.getElementById('sensX').addEventListener('input',e=>{mouseSensitivityX=Number(e.target.value)/100});
-document.getElementById('sensY').addEventListener('input',e=>{mouseSensitivityY=Number(e.target.value)/100});
-document.getElementById('invertY').addEventListener('change',e=>{invertY=e.target.checked});
+const mouseSettingsKey='lastdrop.mouseSettings.v1';
+function updateMouseSettingsLabel(){const e=document.getElementById('invertYLabel');if(e)e.textContent=invertY?'Maus-Y: INVERTIERT':'Maus-Y: NORMAL'}
+function applyMouseSettings(save=true){
+ const sx=document.getElementById('sensX'),sy=document.getElementById('sensY'),iy=document.getElementById('invertY');
+ mouseSensitivityX=Math.max(.2,Math.min(2,Number(sx.value)/100||1));
+ mouseSensitivityY=Math.max(.2,Math.min(2,Number(sy.value)/100||1));
+ invertY=!!iy.checked;updateMouseSettingsLabel();
+ if(save){try{localStorage.setItem(mouseSettingsKey,JSON.stringify({x:sx.value,y:sy.value,invertY}))}catch(_){}}
+}
+try{const saved=JSON.parse(localStorage.getItem(mouseSettingsKey)||'null');if(saved){if(Number.isFinite(Number(saved.x)))document.getElementById('sensX').value=Math.max(20,Math.min(200,Number(saved.x)));if(Number.isFinite(Number(saved.y)))document.getElementById('sensY').value=Math.max(20,Math.min(200,Number(saved.y)));document.getElementById('invertY').checked=saved.invertY===true}}catch(_){}
+document.getElementById('sensX').addEventListener('input',()=>applyMouseSettings());
+document.getElementById('sensY').addEventListener('input',()=>applyMouseSettings());
+document.getElementById('invertY').addEventListener('change',()=>{applyMouseSettings();toast(invertY?'Maus-Y-Achse invertiert':'Maus-Y-Achse normal')});
+applyMouseSettings(false);
 function requestGamePointerLock(){
  // Call synchronously from a real user click. Try raw input first, then standard lock
  // for browsers that implement Pointer Lock but not unadjustedMovement.
@@ -390,7 +402,7 @@ document.getElementById('hostStart').addEventListener('click',()=>{if(netRole===
 document.getElementById('copyInvite').addEventListener('click',async()=>{const v=document.getElementById('inviteLink').value;try{await navigator.clipboard.writeText(v);lobbyStatus('Einladungslink kopiert!')}catch(_){document.getElementById('inviteLink').select();lobbyStatus('Link markieren und kopieren.')}});
 const joinFromUrl=new URLSearchParams(location.search).get('join');if(joinFromUrl){document.getElementById('joinCode').value=joinFromUrl;lobbyStatus('Einladungslink erkannt. Klicke auf LOBBY BEITRETEN.')}
 document.getElementById('start').onclick=()=>{
- closeNetwork();initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
+ closeNetwork();applyMouseSettings();applyMouseSettings();initAudio();if(audioCtx&&audioCtx.state==='suspended')audioCtx.resume();
  // Request pointer lock while still inside the Start button's user gesture.
  requestGamePointerLock();
  overlay.style.display='none';started=true;gameHasStarted=true;canvas.focus();last=performance.now();
