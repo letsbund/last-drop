@@ -3,7 +3,7 @@
 <title>LAST DROP — Standalone 3D Battle Royale</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;color:white;font-family:system-ui,Arial}
-canvas{display:block;width:100%;height:100%;cursor:none}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+canvas{display:block;width:100%;height:100%;cursor:none;background:linear-gradient(#79c9ec 0%,#b7e5ef 48%,#8abf79 100%)}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}.panel{backdrop-filter:blur(10px);box-shadow:0 8px 26px #06131c55}#brand{text-shadow:0 0 16px #dcff7980}#cross{font-weight:300;color:#fff;text-shadow:0 0 5px #000,0 0 12px #fff}.card{backdrop-filter:blur(12px);background:linear-gradient(145deg,#173b45ed,#10202bea);border:1px solid #d9ff9b66}button{box-shadow:0 5px 0 #83a93f,0 10px 24px #0006;transition:transform .12s,filter .12s}button:hover{filter:brightness(1.08);transform:translateY(-1px)}
 .panel{background:#10202bd9;border:1px solid #ffffff38;border-radius:11px;padding:9px 12px}
 #top{position:absolute;top:12px;left:12px;display:flex;gap:8px}#brand{font-weight:1000;letter-spacing:2px;color:#dcff79}
 #right{position:absolute;right:12px;top:12px;text-align:right;font-size:13px}
@@ -62,8 +62,8 @@ kbd{background:#263b45;border:1px solid #ffffff38;border-radius:4px;padding:1px 
 const canvas=document.getElementById('c'),gl=canvas.getContext('webgl',{antialias:true});
 const overlay=document.getElementById('overlay');
 if(!gl){overlay.innerHTML='<div class="card"><h1>WEBGL NICHT VERFÜGBAR</h1><p>Bitte einen aktuellen Browser mit aktivierter Hardwarebeschleunigung verwenden.</p></div>';return}
-const vs=`attribute vec3 p; attribute vec3 n; uniform mat4 mvp; uniform mat4 model; varying float light; void main(){gl_Position=mvp*vec4(p,1.); light=.48+.52*max(dot(normalize(mat3(model)*n),normalize(vec3(-.4,.8,.5))),0.);}`;
-const fs=`precision mediump float; uniform vec3 color; varying float light; void main(){gl_FragColor=vec4(color*light,1.);}`;
+const vs=`attribute vec3 p; attribute vec3 n; uniform mat4 mvp; uniform mat4 model; varying float light; varying vec3 worldPos; void main(){vec4 w=model*vec4(p,1.);worldPos=w.xyz;gl_Position=mvp*vec4(p,1.);vec3 normal=normalize(mat3(model)*n);light=.58+.42*max(dot(normal,normalize(vec3(-.45,.82,.34))),0.);}`;
+const fs=`precision mediump float; uniform vec3 color; varying float light; varying vec3 worldPos; void main(){float haze=smoothstep(48.,118.,length(worldPos.xz));vec3 c=color*light;c=mix(c,vec3(.62,.79,.82),haze*.42);c=pow(max(c,vec3(0.)),vec3(.92));gl_FragColor=vec4(c,1.);}`;
 function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);return s}
 let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
 
@@ -287,16 +287,15 @@ addEventListener('blur',()=>{keys={};lookDX=0;lookDY=0});
 document.getElementById('soundToggle').addEventListener('click',()=>{soundOn=!soundOn;document.getElementById('soundToggle').textContent=soundOn?'♪ SOUND: AN':'♪ SOUND: AUS';if(soundOn){initAudio();SFX.pickup()}});
 document.getElementById('volume').addEventListener('input',e=>{initAudio();if(masterGain)masterGain.gain.setTargetAtTime(Number(e.target.value)/100,audioCtx.currentTime,.025)});
 document.getElementById('testSound').addEventListener('click',()=>{initAudio();SFX.shot();setTimeout(()=>SFX.reload(),350);});
-function render(){let aspect=canvas.width/canvas.height,eye=[px,1.7,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),vp=matMul(perspective(1.12,aspect,.1,180),look(eye,center));
-gl.enable(gl.DEPTH_TEST);gl.clearColor(.48,.69,.76,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-draw(0,-.6,0,150,1,150,[.27,.43,.22],vp);
-// checker-like terrain patches
-for(let x=-70;x<=70;x+=10)for(let z=-70;z<=70;z+=10)if((x+z)%20===0)draw(x,-.085,z,9.8,.03,9.8,[.30,.47,.23],vp);
-for(let o of objects){if(o.type==='tree'){draw(o.x,.9,o.z,.45,1.8,.45,[.32,.19,.1],vp);draw(o.x,2.7,o.z,2.4,3.2,2.4,[.08,.29,.15],vp);draw(o.x,4.2,o.z,1.7,2.3,1.7,[.1,.36,.18],vp)}else if(o.type==='house'){draw(o.x,o.h/2,o.z,o.w,o.h,4,[.55,.48,.37],vp);draw(o.x,o.h+.45,o.z,o.w+1,.9,4.8,[.28,.19,.16],vp)}else draw(o.x,1.5,o.z,3.5,3,.35,[.38,.68,.62],vp)}
-// safe zone boundary segments
-for(let i=0;i<100;i++){let a=i/100*Math.PI*2;draw(Math.cos(a)*zoneR,.12,Math.sin(a)*zoneR,.28,.25,.28,[.55,.95,.32],vp)}
-for(let b of bots)if(b.alive){draw(b.x,.8,b.z,.9,1.6,.65,[.62,.19,.15],vp);draw(b.x,1.85,b.z,.62,.55,.62,[.72,.52,.37],vp)}
-// small center weapon silhouette
+function render(){let aspect=canvas.width/canvas.height,eye=[px,1.7,pz],dir=[Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch)],center=eye.map((v,i)=>v+dir[i]),vp=matMul(perspective(1.08,aspect,.1,180),look(eye,center));
+gl.enable(gl.DEPTH_TEST);gl.clearColor(.48,.72,.82,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+draw(0,-.72,0,150,1.2,150,[.29,.52,.25],vp);
+for(let x=-70;x<=70;x+=8)for(let z=-70;z<=70;z+=8){let v=((Math.floor(x/8)*13+Math.floor(z/8)*7)%5+5)%5;if(v===0)draw(x,-.105,z,7.85,.035,7.85,[.34,.59,.27],vp);else if(v===2)draw(x,-.11,z,7.85,.025,7.85,[.27,.49,.23],vp)}
+for(let i=0;i<24;i++){let a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,.35,z,1.1,.7,1.25,[.43,.48,.43],vp)}
+for(let o of objects){if(o.type==='tree'){draw(o.x,1.05,o.z,.48,2.1,.48,[.43,.25,.12],vp);draw(o.x,2.35,o.z,2.9,2.3,2.9,[.12,.43,.20],vp);draw(o.x,3.55,o.z,2.35,2.1,2.35,[.16,.52,.22],vp);draw(o.x,4.55,o.z,1.55,1.55,1.55,[.22,.61,.27],vp)}else if(o.type==='house'){draw(o.x,o.h/2,o.z,o.w,o.h,4,[.83,.64,.39],vp);draw(o.x,o.h+.5,o.z,o.w+1.25,1.05,4.9,[.67,.24,.18],vp);draw(o.x-o.w*.22,o.h*.58,o.z-2.025,.72,.82,.055,[.20,.69,.88],vp);draw(o.x+o.w*.22,o.h*.58,o.z-2.025,.72,.82,.055,[.20,.69,.88],vp);draw(o.x,o.h*.28,o.z-2.06,.68,1.05,.08,[.35,.20,.12],vp)}else if(o.type==='wall')draw(o.x,1.5,o.z,3.5,3,.35,[.38,.72,.68],vp)}
+for(let i=0;i<38;i++){let a=i*2.4,r=18+(i%9)*5,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,.28,z,.85,.55,.85,[.18,.48,.19],vp)}
+for(let i=0;i<100;i++){let a=i/100*Math.PI*2;draw(Math.cos(a)*zoneR,.12,Math.sin(a)*zoneR,.32,.28,.32,[.67,1,.34],vp)}
+for(let bot of bots)if(bot.alive){draw(bot.x,.8,bot.z,.9,1.6,.65,[.10,.38,.82],vp);draw(bot.x,1.85,bot.z,.62,.55,.62,[.88,.62,.43],vp);draw(bot.x-.48,.95,bot.z,.28,.95,.72,[.95,.49,.12],vp)}
 draw(px+Math.sin(yaw)*.55,.95,pz-Math.cos(yaw)*.55,.16,.16,.9,[.12,.14,.15],vp);
 }
 function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){elapsed+=dt;
