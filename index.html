@@ -384,9 +384,9 @@ function showShot(){
 function shoot(){
  const w=inventory[activeSlot];
  if(!started||reload>0||shotCooldown>0||!w)return;
- if(w.ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}
- w.ammo--;shotCooldown=w.rate;showShot();SFX.shot();hud();
- const pellets=w.pellets||1,spread=w.spread||0,damageByBot=new Map();
+ const rounds=w.burst||1;if(w.ammo<rounds){toast('ZU WENIG MUNITION — R ZUM NACHLADEN');return}
+ w.ammo-=rounds;shotCooldown=w.rate;showShot();SFX.shot();hud();
+ const pellets=(w.pellets||1)*rounds,spread=w.spread||0,damageByBot=new Map();
  for(let p=0;p<pellets;p++){
   const shotYaw=yaw+(Math.random()-.5)*spread*2;
   const shotPitch=pitch+(Math.random()-.5)*spread*1.35;
