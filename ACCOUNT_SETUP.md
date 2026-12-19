@@ -12,7 +12,7 @@ Cloudflare Pages can connect directly to this GitHub repository and automaticall
 
 1. Create a Supabase project.
 2. Open the Supabase SQL Editor and run all of `supabase/setup.sql`.
-3. In Supabase Authentication URL Configuration, set the Site URL to the eventual Cloudflare Pages URL. Add that exact URL as an allowed redirect URL too.
+3. In Supabase Authentication → URL Configuration, set Site URL to `https://last-drop-4ds.pages.dev/`. Add `https://last-drop-4ds.pages.dev/` to Redirect URLs. The confirmation and password-reset links return to this page. The email template should retain the standard `{{ .ConfirmationURL }}` link (or use `{{ .RedirectTo }}` when building a custom link).
 4. In Project Settings / API, copy the Project URL and the **publishable** key.
 5. Put those two values in `supabase-config.js`:
    - `url`: Project URL
@@ -32,6 +32,11 @@ In Cloudflare Pages, connect the GitHub repository `letsbund/last-drop`, select 
 - Personal match, win, elimination, current-win-streak and best-win-streak stats
 - Match results are submitted only for Battle Royale; training does not affect the account stats
 - Profile rows are protected by Row Level Security and browser access is limited to the signed-in user's own profile
+- Public Top 20 leaderboard reads only display names and aggregated match statistics via `get_leaderboard`; run `supabase/leaderboard.sql` after `supabase/setup.sql`
+
+## Leaderboard setup
+
+After `supabase/setup.sql` has run, execute all of `supabase/leaderboard.sql` in the Supabase SQL Editor. It creates the public read-only Top 20 RPC used by the in-game leaderboard. It returns display names, wins, eliminations, matches, win rate and best win streak; it does not return email addresses or auth user IDs.
 
 ## Important gameplay limitation
 
