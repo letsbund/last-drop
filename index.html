@@ -358,7 +358,7 @@ function buildRoadMesh(paths,kind){
    const a=pts[seg],b=pts[seg+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
    if(kind==='markings'){
     for(let d=0;d<len;d+=8.2){
-     const t0=d/len,t1=Math.min(len,d+3.1)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.205+pathIndex*.0008;
+     const t0=d/len,t1=Math.min(len,d+3.1)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.205+pathIndex*.012;
      const l0=[c0[0]-.07*dz/len,c0[1]+.07*dx/len],r0=[c0[0]+.07*dz/len,c0[1]-.07*dx/len],l1=[c1[0]-.07*dz/len,c1[1]+.07*dx/len],r1=[c1[0]+.07*dz/len,c1[1]-.07*dx/len];
      addQuad([l0[0],terrainY(l0[0],l0[1])+off,l0[1]],[r0[0],terrainY(r0[0],r0[1])+off,r0[1]],[r1[0],terrainY(r1[0],r1[1])+off,r1[1]],[l1[0],terrainY(l1[0],l1[1])+off,l1[1]]);
     }
@@ -366,7 +366,7 @@ function buildRoadMesh(paths,kind){
    }
    const steps=Math.max(1,Math.ceil(len/2.4)),lerp=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t];
    for(let n=0;n<steps;n++){
-    const t0=n/steps,t1=(n+1)/steps,l0=lerp(left[seg],left[seg+1],t0),r0=lerp(right[seg],right[seg+1],t0),l1=lerp(left[seg],left[seg+1],t1),r1=lerp(right[seg],right[seg+1],t1),lift=(kind==='shoulder'?.095:.145)+pathIndex*.0008;
+    const t0=n/steps,t1=(n+1)/steps,l0=lerp(left[seg],left[seg+1],t0),r0=lerp(right[seg],right[seg+1],t0),l1=lerp(left[seg],left[seg+1],t1),r1=lerp(right[seg],right[seg+1],t1),lift=(kind==='shoulder'?.095:.145)+pathIndex*.012;
     addQuad([l0[0],terrainY(l0[0],l0[1])+lift,l0[1]],[r0[0],terrainY(r0[0],r0[1])+lift,r0[1]],[r1[0],terrainY(r1[0],r1[1])+lift,r1[1]],[l1[0],terrainY(l1[0],l1[1])+lift,l1[1]]);
    }
   }
@@ -1392,18 +1392,38 @@ if(o.variant===2){drawRot(fx,gy+.13,fz-.82,o.w*.65,.16,1.25,[.38,.26,.16],vp,rot
  const carYaw=o.rotation||0;
  const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
  const paint=[[.56,.12,.09],[.10,.28,.48],[.72,.68,.53],[.16,.18,.20],[.34,.43,.31]][(o.paint||0)%5];
+ const vehicleStyle=(o.style||0)%3;
  for(const axle of [-1.36,1.36])for(const side of [-1,1]){
   const wheel=point(side*.91,axle),hub=point(side*1.075,axle);
   drawRot(wheel[0],gy+.22,wheel[1],.44,.40,.38,[.045,.052,.055],vp,carYaw);
   drawRot(hub[0],gy+.22,hub[1],.10,.23,.22,[.38,.40,.39],vp,carYaw);
  }
- // A single lower chassis keeps the sides clean; narrow upper panels form hood and trunk.
+ // Shared lower chassis; three compact silhouettes keep every car's sides clean.
  drawRot(o.x,gy+.61,o.z,2.30,.54,4.50,paint,vp,carYaw);
- drawRot(o.x,gy+.89,o.z-1.32,1.92,.18,1.18,paint,vp,carYaw);
- drawRot(o.x,gy+.89,o.z+1.32,1.92,.18,1.18,paint,vp,carYaw);
- drawRot(o.x,gy+1.08,o.z-.08,1.66,.47,2.02,[.07,.15,.19],vp,carYaw);
- drawRot(o.x,gy+1.10,o.z-.08,1.42,.34,1.78,[.13,.30,.36],vp,carYaw);
- drawRot(o.x,gy+1.36,o.z-.08,1.82,.08,2.16,paint,vp,carYaw);
+ if(vehicleStyle===0){
+  drawRot(o.x,gy+.89,o.z-1.32,1.92,.18,1.18,paint,vp,carYaw);
+  drawRot(o.x,gy+.89,o.z+1.32,1.92,.18,1.18,paint,vp,carYaw);
+  drawRot(o.x,gy+1.08,o.z-.08,1.66,.47,2.02,[.07,.15,.19],vp,carYaw);
+  drawRot(o.x,gy+1.10,o.z-.08,1.42,.34,1.78,[.13,.30,.36],vp,carYaw);
+  drawRot(o.x,gy+1.36,o.z-.08,1.82,.08,2.16,paint,vp,carYaw);
+ }else if(vehicleStyle===1){
+  drawRot(o.x,gy+.94,o.z-1.34,2.06,.20,1.26,paint,vp,carYaw);
+  drawRot(o.x,gy+.94,o.z+1.34,2.06,.20,1.26,paint,vp,carYaw);
+  drawRot(o.x,gy+1.10,o.z-.08,1.82,.49,2.38,[.07,.15,.19],vp,carYaw);
+  drawRot(o.x,gy+1.12,o.z-.08,1.58,.36,2.12,[.13,.30,.36],vp,carYaw);
+  drawRot(o.x,gy+1.39,o.z-.08,1.96,.08,2.48,paint,vp,carYaw);
+ }else{
+  drawRot(o.x,gy+.91,o.z-1.36,2.02,.18,1.24,paint,vp,carYaw);
+  drawRot(o.x,gy+1.08,o.z-.62,1.62,.45,1.72,[.07,.15,.19],vp,carYaw);
+  drawRot(o.x,gy+1.10,o.z-.62,1.40,.33,1.48,[.13,.30,.36],vp,carYaw);
+  drawRot(o.x,gy+1.36,o.z-.62,1.78,.08,1.86,paint,vp,carYaw);
+  drawRot(o.x,gy+.91,o.z+1.26,1.72,.12,1.50,[.10,.13,.14],vp,carYaw);
+  for(const side of [-1,1]){
+   const rail=point(side*.91,1.24);
+   drawRot(rail[0],gy+1.04,rail[1],.12,.28,1.55,[.24,.27,.25],vp,carYaw);
+  }
+  drawRot(o.x,gy+.92,o.z+2.02,1.78,.24,.12,paint,vp,carYaw);
+ }
  for(const end of [-1,1]){
   drawRot(o.x,gy+.51,o.z+end*2.25,2.02,.13,.14,[.12,.14,.15],vp,carYaw);
   for(const side of [-1,1]){
