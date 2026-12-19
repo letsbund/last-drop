@@ -218,7 +218,12 @@ function showShot(){
  line.setAttribute('x1','79%');line.setAttribute('y1','74%');line.setAttribute('x2','50%');line.setAttribute('y2','50%');line.setAttribute('opacity','.85');
  setTimeout(()=>{gun.classList.remove('flash','recoil');line.setAttribute('opacity','0')},115);
 }
-function shoot(){if(!started||reload>0)return;if(ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}ammo--;showShot();SFX.shot();hud();let best=null,bestAng=.075;for(let b of bots){if(!b.alive)continue;let dx=b.x-px,dz=b.z-pz,dist=Math.hypot(dx,dz),ang=Math.atan2(dx,-dz)-yaw;while(ang>Math.PI)ang-=2*Math.PI;while(ang<-Math.PI)ang+=2*Math.PI;let elev=Math.atan2(1.3,dist)-pitch;if(Math.abs(ang)<bestAng&&Math.abs(elev)<.19&&dist<58){best=b;bestAng=Math.abs(ang)}}if(best){SFX.hit();best.hp-=36;if(best.hp<=0){best.alive=false;kills++;SFX.elim();toast('ELIMINATION +1')}}hud()}
+function shoot(){if(!started||reload>0)return;if(ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}ammo--;showShot();SFX.shot();hud();
+// Ray-vs-NPC hit test: use camera direction and a vertical capsule hitbox.
+// The old fixed-angle test rejected close targets because its vertical angle grew at short range.
+let best=null,bestT=Infinity;const aimX=Math.sin(yaw),aimZ=-Math.cos(yaw),raySlope=Math.tan(pitch);
+for(let b of bots){if(!b.alive)continue;let dx=b.x-px,dz=b.z-pz;let along=dx*aimX+dz*aimZ;if(along<=0||along>58)continue;let side=Math.abs(dx*aimZ-dz*aimX);if(side>.68)continue;let rayY=1.7+raySlope*along;if(rayY<.22||rayY>2.25)continue;if(along<bestT){best=b;bestT=along}}
+if(best){SFX.hit();best.hp-=36;if(best.hp<=0){best.alive=false;kills++;SFX.elim();toast('ELIMINATION +1')}}hud()}
 function reloadGun(){if(ammo<30&&!reload){SFX.reload();reload=1.4;toast('NACHLADEN…')}}
 function build(){if(builds<=0){toast('KEINE BAUTEILE');return}let x=px+Math.sin(yaw)*3,z=pz-Math.cos(yaw)*3;objects.push({type:'wall',x,z});builds--;SFX.build();toast('DECKUNG GEBAUT')}
 let lookDX=0,lookDY=0;
