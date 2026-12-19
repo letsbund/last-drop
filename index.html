@@ -381,10 +381,53 @@ function showShot(){
  line.setAttribute('x1','79%');line.setAttribute('y1','74%');line.setAttribute('x2','50%');line.setAttribute('y2','50%');line.setAttribute('opacity','.85');
  setTimeout(()=>{gun.classList.remove('flash','recoil');line.setAttribute('opacity','0')},115);
 }
-function shoot(){const w=inventory[activeSlot];if(!started||reload>0||shotCooldown>0||!w)return;if(w.ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}w.ammo--;shotCooldown=w.rate;showShot();SFX.shot();hud();
-let best=null,bestT=Infinity,bestZone='body';const aimX=Math.sin(yaw),aimZ=-Math.cos(yaw),raySlope=Math.tan(pitch);
-for(let b of bots){if(!b.alive)continue;let dx=b.x-px,dz=b.z-pz,along=dx*aimX+dz*aimZ;if(along<=0||along>75)continue;let side=Math.abs(dx*aimZ-dz*aimX);if(side>.62)continue;let rayY=1.55+raySlope*along,headLow=b.boss?2.58:1.72,headHigh=b.boss?3.34:2.35,bodyHigh=b.boss?2.5:1.72,zone=rayY>headLow&&rayY<headHigh?'head':rayY>.48&&rayY<=bodyHigh?'body':rayY>.12&&rayY<=.48?'legs':null;if(!zone)continue;let radius=zone==='head'?(b.boss?.58:.39):zone==='body'?(b.boss?.78:.62):.48;if(side>radius)continue;if(along<bestT){best=b;bestT=along;bestZone=zone}}
-if(best){SFX.hit();let damage=w.damage;if(bestZone==='head'){damage=best.boss?Math.round(damage*2.2):9999;toast(best.boss?'BOSS HEADSHOT!':'HEADSHOT — ONE SHOT!')}else if(bestZone==='legs')damage*=.72;best.hp-=damage;if(best.hp<=0){best.hp=0;best.alive=false;kills++;killBoostLevel=Math.min(3,killBoostLevel+1);killBoostTimer=10;SFX.elim();toast(best.boss?'BOSS ELIMINIERT! SPEED-BOOST!':'ELIMINATION +1 • SPEED-BOOST!');const dropType=best.boss?'legendary':'ammo';lootDrops.push({x:best.x,z:best.z,type:dropType,amount:best.boss?1:45})}else if(best.boss)toast('BOSS '+Math.ceil(best.hp)+' HP')}hud()}
+function shoot(){
+ const w=inventory[activeSlot];
+ if(!started||reload>0||shotCooldown>0||!w)return;
+ if(w.ammo<=0){toast('MAGAZIN LEER — R ZUM NACHLADEN');return}
+ w.ammo--;shotCooldown=w.rate;showShot();SFX.shot();hud();
+ const pellets=w.pellets||1,spread=w.spread||0,damageByBot=new Map();
+ for(let p=0;p<pellets;p++){
+  const shotYaw=yaw+(Math.random()-.5)*spread*2;
+  const shotPitch=pitch+(Math.random()-.5)*spread*1.35;
+  const aimX=Math.sin(shotYaw),aimZ=-Math.cos(shotYaw),raySlope=Math.tan(shotPitch);
+  let best=null,bestT=Infinity,bestZone='body';
+  for(const bot of bots){
+   if(!bot.alive)continue;
+   const dx=bot.x-px,dz=bot.z-pz,along=dx*aimX+dz*aimZ;
+   if(along<=0||along>75)continue;
+   const side=Math.abs(dx*aimZ-dz*aimX);
+   if(side>.62)continue;
+   const rayY=1.55+raySlope*along;
+   const headLow=bot.boss?2.58:1.72,headHigh=bot.boss?3.34:2.35,bodyHigh=bot.boss?2.5:1.72;
+   const zone=rayY>headLow&&rayY<headHigh?'head':rayY>.48&&rayY<=bodyHigh?'body':rayY>.12&&rayY<=.48?'legs':null;
+   if(!zone)continue;
+   const radius=zone==='head'?(bot.boss?.58:.39):zone==='body'?(bot.boss?.78:.62):.48;
+   if(side>radius)continue;
+   if(along<bestT){best=bot;bestT=along;bestZone=zone}
+  }
+  if(best){const entry=damageByBot.get(best)||{body:0,head:0,legs:0};entry[bestZone]++;damageByBot.set(best,entry)}
+ }
+ let hit=false,headshot=false;
+ for(const [bot,hits] of damageByBot){
+  if(!bot.alive)continue;
+  const bodyDamage=(hits.body+hits.legs*.72)*(w.damage||20);
+  const headDamage=hits.head*(bot.boss?Math.round((w.damage||20)*2.2):9999);
+  const damage=bodyDamage+headDamage;
+  if(damage<=0)continue;
+  hit=true;if(hits.head)headshot=true;
+  bot.hp-=damage;
+  if(bot.hp<=0){
+   bot.hp=0;bot.alive=false;kills++;killBoostLevel=Math.min(3,killBoostLevel+1);killBoostTimer=10;SFX.elim();
+   toast(bot.boss?'BOSS ELIMINIERT! SPEED-BOOST!':'ELIMINATION +1 • SPEED-BOOST!');
+   const dropType=bot.boss?'legendary':'ammo';lootDrops.push({x:bot.x,z:bot.z,type:dropType,amount:bot.boss?1:45});
+  }else if(bot.boss)toast('BOSS '+Math.ceil(bot.hp)+' HP');
+ }
+ if(hit&&!damageByBot.size)SFX.hit();
+ else if(hit)SFX.hit();
+ if(headshot&&damageByBot.size)toast('TREFFER / HEADSHOT');
+ hud();
+}
 function reloadGun(){const w=inventory[activeSlot];if(w&&w.ammo<w.mag&&w.reserve>0&&!reload){SFX.reload();reload=w.reloadTime||1.5;toast('NACHLADEN…')}}
 function switchWeapon(slot){if(slot<0||slot>4||!inventory[slot])return;activeSlot=slot;hud();toast(inventory[slot].name+' AUSGERÜSTET')}
 function interact(){let chest=objects.filter(o=>o.type==='crate'&&!openedChests.has(o)).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0];if(chest&&Math.hypot(chest.x-px,chest.z-pz)<3.2){openedChests.add(chest);const roll=Math.random();if(roll<.48)lootDrops.push({x:chest.x,z:chest.z,type:'weapon',weapon:rollChestWeapon()});else if(roll<.70)lootDrops.push({x:chest.x,z:chest.z,type:'medkit',amount:1});else if(roll<.86)lootDrops.push({x:chest.x,z:chest.z,type:'shield',amount:1});else lootDrops.push({x:chest.x,z:chest.z,type:'ammo',amount:60});SFX.pickup();toast('TRUHE GEÖFFNET! LOOT IST DRAUSSEN');return}let d=lootDrops.findIndex(l=>Math.hypot(l.x-px,l.z-pz)<2.6);if(d>=0){let l=lootDrops.splice(d,1)[0];if(l.type==='weapon'){let slot=inventory.findIndex(v=>!v);if(slot<0)slot=activeSlot;inventory[slot]={...l.weapon};switchWeapon(slot)}else if(l.type==='medkit'){medkits+=l.amount;toast('MEDKIT AUFGENOMMEN')}else if(l.type==='shield'){shieldPotions+=l.amount;toast('Schildtrank aufgenommen')}else if(l.type==='legendary'){medkits++;shieldPotions++;lootDrops.push({x:l.x+.5,z:l.z,type:'ammo',amount:120});toast('BOSS-LOOT!')}else if(l.type==='ammo'){inventory.forEach(v=>{if(v)v.reserve+=l.amount});toast('MUNITION AUFGENOMMEN')}SFX.pickup();hud();return}toast('NICHTS IN REICHWEITE')}
