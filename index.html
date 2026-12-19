@@ -378,10 +378,10 @@ function pauseGame(){
  started=false;keys={};lookDX=0;lookPitchDelta=0;
  if(document.pointerLockElement===canvas)document.exitPointerLock?.();
  overlay.style.display='grid';
- overlay.innerHTML=`<div class="card"><h1>PAUSE <span>MENÜ</span></h1><p>Dein Match ist pausiert.</p><p><b>ESC</b> zum Fortsetzen</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="resume">WEITERSPIELEN</button><button id="pauseRestart" style="background:#263b45;color:white;box-shadow:none">NEUES MATCH</button></div><div style="margin-top:16px;font-weight:800;letter-spacing:1px;font-size:12px;color:#dcff79">AUDIO-EINSTELLUNGEN</div><div id="pauseAudioSlot"></div></div>`;
+ overlay.innerHTML=`<div class="card"><h1>PAUSE <span>MENÜ</span></h1><p>Dein Match ist pausiert.</p><p><b>ESC</b> zum Fortsetzen</p><div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap"><button id="resume">WEITERSPIELEN</button><button id="pauseRestart" style="background:#263b45;color:white;box-shadow:none">SOLO NEU STARTEN</button></div><div style="margin-top:16px;font-weight:800;letter-spacing:1px;font-size:12px;color:#dcff79">AUDIO-EINSTELLUNGEN</div><div id="pauseAudioSlot"></div></div>`;
  overlay.classList.add('pause-open');const audioPanel=document.getElementById('audioPanel');audioPanel.style.display='flex';document.getElementById('pauseAudioSlot').appendChild(audioPanel);
  document.getElementById('resume').addEventListener('click',resumeGame);
- document.getElementById('pauseRestart').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();startNewMatch()});
+ document.getElementById('pauseRestart').addEventListener('click',e=>{e.preventDefault();e.stopPropagation();closeNetwork();const box=document.getElementById('renderError');if(box)box.style.display='none';startNewMatch()});
 }
 function resumeGame(){
  if(!gameHasStarted||started)return;
@@ -562,10 +562,9 @@ canvas.addEventListener('mousedown',e=>{
  shoot();
 });
 document.addEventListener('pointerlockchange',()=>{
- if(document.pointerLockElement===canvas)return;
- // The browser releases pointer lock on Escape. Pause silently; never show a
- // separate "mouse released" message. Resume button requests lock on user click.
- if(started&&gameHasStarted)pauseGame();
+ // Losing pointer lock is not itself a pause command. Browsers can release it
+ // during focus changes or denied requests; Escape is handled explicitly below.
+ if(document.pointerLockElement!==canvas)keys={};
 });
 document.addEventListener('pointerlockerror',()=>{
  if(started)toast('Maus-Lock blockiert. Datei herunterladen und direkt in Chrome/Firefox öffnen.');
@@ -579,8 +578,6 @@ document.addEventListener('keydown',e=>{
  }
  if(k==='escape'&&gameHasStarted){
    e.preventDefault();
-   // If locked, the browser's unlock gesture triggers pointerlockchange -> pauseGame().
-   if(document.pointerLockElement===canvas)return;
    if(started)pauseGame();else resumeGame();
    return;
  }
