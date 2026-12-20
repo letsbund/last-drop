@@ -1459,16 +1459,8 @@ for(let o of objects){const gy=terrainY(o.x,o.z);if(o.type==='tree'){
  const sideOffset=side=>[frontX+Math.cos(houseRot)*side,frontZ-Math.sin(houseRot)*side];
  drawRot(o.x,gy+o.h*.5,o.z,o.w,o.h,depth,style.wall,vp,houseRot);
  drawRot(o.x,gy+.16,o.z,o.w+.08,.28,depth+.08,[.28,.27,.24],vp,houseRot);
- if(o.variant===0||o.variant===3||o.variant===4){
-  const tilt=.58,half=.28*o.w,rise=half*Math.sin(tilt),roofY=gy+o.h+.16+rise;
-  drawRoofPanel(o.x-o.w*.25,roofY,o.z,o.w*.56,.23,depth+.46,style.roof,vp,houseRot,tilt);
-  drawRoofPanel(o.x+o.w*.25,roofY,o.z,o.w*.56,.23,depth+.46,style.roof,vp,houseRot,-tilt);
-  drawRot(o.x,gy+o.h+.16+rise+.13,o.z,.16,.18,depth+.55,style.trim,vp,houseRot);
-  drawRot(o.x,gy+o.h+.17,o.z-depth*.5-.13,o.w+.22,.15,.13,style.trim,vp,houseRot);
- }else{
-  drawRot(o.x,gy+o.h+.10,o.z,o.w+.42,.23,depth+.42,style.roof,vp,houseRot);
-  drawRot(o.x,gy+o.h+.235,o.z,o.w+.28,.055,depth+.28,style.trim,vp,houseRot);
- }
+ drawRot(o.x,gy+o.h+.10,o.z,o.w+.42,.23,depth+.42,style.roof,vp,houseRot);
+ drawRot(o.x,gy+o.h+.235,o.z,o.w+.28,.055,depth+.28,style.trim,vp,houseRot);
  drawRot(frontX,gy+o.h*.93,frontZ,o.w*.88,.12,.09,style.trim,vp,houseRot);
  const door=sideOffset(-o.w*.08);
  drawRot(door[0],gy+.79,door[1],.82,1.52,.13,[.22,.14,.10],vp,houseRot);
