@@ -377,6 +377,7 @@ function buildRoadMesh(paths,kind){
   const path=paths[pathIndex],pts=path.points;
   if(kind==='markings'&&!path.markings)continue;
   const half=(path.width+(kind==='shoulder'?.85:0))*.5,left=[],right=[];
+  let dashPhase=0;
   for(let i=0;i<pts.length;i++){
    const p=pts[i],prev=pts[Math.max(0,i-1)],next=pts[Math.min(pts.length-1,i+1)];
    let n1,n2;
@@ -392,16 +393,22 @@ function buildRoadMesh(paths,kind){
   for(let seg=0;seg<pts.length-1;seg++){
    const a=pts[seg],b=pts[seg+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)||1;
    if(kind==='markings'){
-    for(let d=0;d<len;d+=8.2){
-     const t0=d/len,t1=Math.min(len,d+3.1)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.205+pathIndex*.012;
-     const l0=[c0[0]-.07*dz/len,c0[1]+.07*dx/len],r0=[c0[0]+.07*dz/len,c0[1]-.07*dx/len],l1=[c1[0]-.07*dz/len,c1[1]+.07*dx/len],r1=[c1[0]+.07*dz/len,c1[1]-.07*dx/len];
-     addQuad([l0[0],terrainY(l0[0],l0[1])+off,l0[1]],[r0[0],terrainY(r0[0],r0[1])+off,r0[1]],[r1[0],terrainY(r1[0],r1[1])+off,r1[1]],[l1[0],terrainY(l1[0],l1[1])+off,l1[1]]);
+    let cursor=0;
+    while(cursor<len-.0001){
+     const phaseRemaining=8.2-dashPhase,run=Math.min(len-cursor,phaseRemaining);
+     if(dashPhase<3.1&&run>.0001){
+      const t0=cursor/len,t1=(cursor+run)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.225;
+      const l0=[c0[0]-.07*dz/len,c0[1]+.07*dx/len],r0=[c0[0]+.07*dz/len,c0[1]-.07*dx/len],l1=[c1[0]-.07*dz/len,c1[1]+.07*dx/len],r1=[c1[0]+.07*dz/len,c1[1]-.07*dx/len];
+      addQuad([l0[0],terrainY(l0[0],l0[1])+off,l0[1]],[r0[0],terrainY(r0[0],r0[1])+off,r0[1]],[r1[0],terrainY(r1[0],r1[1])+off,r1[1]],[l1[0],terrainY(l1[0],l1[1])+off,l1[1]]);
+     }
+     cursor+=run;dashPhase+=run;if(dashPhase>=8.2-.0001)dashPhase=0;
     }
     continue;
    }
-   const steps=Math.max(1,Math.ceil(len/2.4)),lerp=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t];
+   const steps=Math.max(1,Math.ceil(len/1.5)),lerp=(u,v,t)=>[u[0]+(v[0]-u[0])*t,u[1]+(v[1]-u[1])*t];
    for(let n=0;n<steps;n++){
-    const t0=n/steps,t1=(n+1)/steps,l0=lerp(left[seg],left[seg+1],t0),r0=lerp(right[seg],right[seg+1],t0),l1=lerp(left[seg],left[seg+1],t1),r1=lerp(right[seg],right[seg+1],t1),lift=(kind==='shoulder'?.095:.145)+pathIndex*.012;
+    const t0=n/steps,t1=(n+1)/steps,l0=lerp(left[seg],left[seg+1],t0),r0=lerp(right[seg],right[seg+1],t0),l1=lerp(left[seg],left[seg+1],t1),r1=lerp(right[seg],right[seg+1],t1);
+    const lift=kind==='shoulder'?.10:.16;
     addQuad([l0[0],terrainY(l0[0],l0[1])+lift,l0[1]],[r0[0],terrainY(r0[0],r0[1])+lift,r0[1]],[r1[0],terrainY(r1[0],r1[1])+lift,r1[1]],[l1[0],terrainY(l1[0],l1[1])+lift,l1[1]]);
    }
   }
@@ -493,12 +500,21 @@ function reservedSpot(x,z,pad=0){
 let objects=[];
 function overlapsPlaced(x,z,r){return objects.some(o=>{const rr=o.type==='house'?Math.hypot(o.w*.58,(o.depth||4)*.58):o.type==='tree'?1.65*(o.scale||1):o.type==='rock'?o.s*1.35:o.type==='crate'?.9:o.type==='wall'?1.82:o.type==='car'?Math.hypot((o.w||2.55)*.5,(o.depth||4.8)*.5):1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
 function placeBatch(count,make,radius,range=80,pad=1){let made=0,tries=0;while(made<count&&tries<count*180){tries++;const x=seeded(-range,range),z=seeded(-range,range);if(reservedSpot(x,z,pad)||overlapsPlaced(x,z,radius))continue;objects.push(make(x,z));made++}return made}
-// Distinct landmarks: a farmhouse on the west ridge and a large workshop in the east.
-objects.push(
- {type:'house',x:-96,z:92,w:12.4,h:5.8,depth:9.2,variant:4,rotation:0,poi:'RIDGE FARM'},
- {type:'house',x:96,z:-94,w:13.2,h:6.2,depth:9.8,variant:5,rotation:Math.PI/2,poi:'EAST WORKSHOP'}
-);
-placeBatch(36,(x,z)=>({type:'house',x,z,w:seeded(5.8,8.2),h:seeded(3.8,5.8),variant:Math.floor(mapRand()*6),depth:seeded(5.8,8.4),rotation:Math.floor(mapRand()*4)*Math.PI/2}),6.8,104,4.2);
+// Landmark buildings give each district a recognizable silhouette.
+const landmarkHouses=[
+ {type:'house',x:-96,z:92,w:14.2,h:6.4,depth:11.2,variant:4,rotation:0,poi:'RIDGE FARM'},
+ {type:'house',x:96,z:-94,w:16.0,h:7.2,depth:13.5,variant:10,rotation:Math.PI/2,poi:'EAST WORKSHOP'},
+ {type:'house',x:-42,z:-40,w:14.4,h:9.4,depth:12.4,variant:7,rotation:0,poi:'OLD TOWN'},
+ {type:'house',x:42,z:24,w:14.8,h:7.4,depth:12.4,variant:8,rotation:Math.PI/2,poi:'LAKE DINER'},
+ {type:'house',x:-42,z:84,w:14.2,h:7.8,depth:11.8,variant:6,rotation:0,poi:'HILL VILLA'},
+ {type:'house',x:43,z:84,w:14.0,h:7.0,depth:11.6,variant:9,rotation:Math.PI/2,poi:'FUEL STOP'},
+ {type:'house',x:96,z:24,w:14.8,h:10.0,depth:12.8,variant:11,rotation:Math.PI/2,poi:'GRAND HOTEL'}
+];
+for(const landmark of landmarkHouses){
+ const clearance=Math.hypot(landmark.w*.58,landmark.depth*.58);
+ if(!reservedSpot(landmark.x,landmark.z,4.4)&&!overlapsPlaced(landmark.x,landmark.z,clearance))objects.push(landmark);
+}
+placeBatch(32,(x,z)=>({type:'house',x,z,w:seeded(6.2,9.0),h:seeded(4.0,6.6),variant:Math.floor(mapRand()*12),depth:seeded(6.0,9.2),rotation:Math.floor(mapRand()*4)*Math.PI/2}),7.4,106,4.8);
 function placeParkedCars(){
  const spots=[
   [-4.95,-100,0],[4.95,-38,0],[-4.95,29,0],[4.95,96,0],
@@ -508,11 +524,11 @@ function placeParkedCars(){
   [-72.5,-100,0],[83.5,12,0]
  ];
  for(const [x,z,rotation] of spots){
-  const car={type:'car',x,z,w:2.55,h:1.55,depth:4.8,rotation,paint:Math.floor(mapRand()*5),style:Math.floor(mapRand()*3)};
+  const style=Math.floor(mapRand()*3),car={type:'car',x,z,w:style===1?2.65:2.55,h:style===1?1.95:style===2?1.72:1.55,depth:style===2?5.0:4.8,rotation,paint:Math.floor(mapRand()*5),style};
   const clearance=Math.hypot(car.w*.5,car.depth*.5);
   if(overlapsPlaced(x,z,clearance))continue;
-  const base=terrainY(x,z),sampleR=2.35;let stable=true;
-  for(let n=0;n<8;n++){const a=n*Math.PI/4;if(Math.abs(terrainY(x+Math.cos(a)*sampleR,z+Math.sin(a)*sampleR)-base)>.58){stable=false;break}}
+  const base=terrainY(x,z),sampleR=2.6;let stable=true;
+  for(let n=0;n<12;n++){const a=n*Math.PI/6;if(Math.abs(terrainY(x+Math.cos(a)*sampleR,z+Math.sin(a)*sampleR)-base)>.34){stable=false;break}}
   if(stable)objects.push(car);
  }
 }
@@ -1223,7 +1239,7 @@ function drawMinimap(){const el=document.getElementById('minimap'),ctx=el.getCon
   ctx.setLineDash([]);
   ctx.fillStyle='#2586a0';ctx.beginPath();ctx.ellipse(X(28),Y(-37),11.5*scale,9*scale,0,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#7ed4df';ctx.lineWidth=2;ctx.stroke();
  ctx.fillStyle='#b98c56';ctx.fillRect(X(-21),Y(-50),6,6);ctx.fillStyle='#d5bc8d';ctx.fillRect(X(-23),Y(-52),10,10);
- for(const o of objects){if(o.type==='house'){ctx.fillStyle='#d3a66b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,8);ctx.fillStyle='#824b3b';ctx.fillRect(X(o.x)-4,Y(o.z)-4,8,2)}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}else if(o.type==='car'){ctx.fillStyle='#c9d5d8';ctx.fillRect(X(o.x)-2,Y(o.z)-4,4,8)}}
+ for(const o of objects){if(o.type==='house'){const w=(o.w||7)*scale,d=(o.depth||7)*scale,a=o.rotation||0;ctx.save();ctx.translate(X(o.x),Y(o.z));ctx.rotate(-a);ctx.fillStyle=(o.variant===7||o.variant===11)?'#b8c5c6':o.variant===8?'#d47a50':o.variant===9?'#e1d6b7':'#d3a66b';ctx.fillRect(-w*.5,-d*.5,w,d);ctx.strokeStyle='#604b3d';ctx.lineWidth=1.4;ctx.strokeRect(-w*.5,-d*.5,w,d);ctx.restore()}else if(o.type==='tree'){ctx.fillStyle='#214d31';ctx.beginPath();ctx.arc(X(o.x),Y(o.z),2.6,0,Math.PI*2);ctx.fill()}else if(o.type==='wall'){ctx.fillStyle='#8fe4d3';ctx.fillRect(X(o.x)-4,Y(o.z)-2,8,4)}else if(o.type==='car'){ctx.fillStyle='#c9d5d8';ctx.fillRect(X(o.x)-2,Y(o.z)-4,4,8)}}
  for(const p of Object.values(remotePlayers)){ctx.fillStyle='#ffdc70';ctx.strokeStyle='#17252b';ctx.lineWidth=2;ctx.beginPath();ctx.arc(X(p.x),Y(p.z),5,0,Math.PI*2);ctx.fill();ctx.stroke()}ctx.strokeStyle='#b8ff85';ctx.lineWidth=3;ctx.beginPath();ctx.arc(X(zoneX),Y(zoneZ),zoneR*scale,0,Math.PI*2);ctx.stroke();ctx.strokeStyle='#e6ffbd';ctx.lineWidth=1;ctx.beginPath();ctx.arc(X(zoneX),Y(zoneZ),zoneR*scale,0,Math.PI*2);ctx.stroke();
  const pxm=X(px),pzm=Y(pz),dx=Math.sin(yaw),dy=-Math.cos(yaw);ctx.save();ctx.translate(pxm,pzm);ctx.rotate(Math.atan2(dy,dx)+Math.PI/2);ctx.fillStyle='#ffffff';ctx.strokeStyle='#13202a';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(8,9);ctx.lineTo(0,5);ctx.lineTo(-8,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();ctx.strokeStyle='#ffffff80';ctx.lineWidth=2;ctx.strokeRect(1,1,w-2,h-2);ctx.restore();document.getElementById('mapCoords').textContent=Math.round(px)+' / '+Math.round(pz);}
 
@@ -1566,7 +1582,13 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
   {wall:[.58,.64,.65],roof:[.19,.25,.29],trim:[.82,.86,.82],glass:[.12,.38,.50]},
   {wall:[.70,.43,.31],roof:[.28,.19,.16],trim:[.91,.72,.54],glass:[.10,.32,.45]},
   {wall:[.76,.72,.57],roof:[.26,.30,.32],trim:[.94,.88,.70],glass:[.09,.34,.47]},
-  {wall:[.43,.55,.48],roof:[.17,.22,.21],trim:[.78,.83,.68],glass:[.12,.37,.45]}
+  {wall:[.43,.55,.48],roof:[.17,.22,.21],trim:[.78,.83,.68],glass:[.12,.37,.45]},
+  {wall:[.77,.72,.61],roof:[.22,.28,.31],trim:[.91,.87,.76],glass:[.10,.36,.48]},
+  {wall:[.62,.59,.53],roof:[.18,.21,.23],trim:[.84,.82,.72],glass:[.10,.31,.43]},
+  {wall:[.78,.66,.48],roof:[.55,.24,.13],trim:[.96,.84,.64],glass:[.08,.31,.43]},
+  {wall:[.72,.72,.65],roof:[.32,.36,.37],trim:[.92,.91,.84],glass:[.12,.35,.47]},
+  {wall:[.45,.49,.50],roof:[.17,.20,.23],trim:[.72,.76,.75],glass:[.10,.25,.32]},
+  {wall:[.71,.70,.64],roof:[.20,.26,.31],trim:[.91,.88,.79],glass:[.08,.32,.48]}
  ];
  const style=styles[(o.variant||0)%styles.length],frontX=o.x+Math.sin(houseRot)*(depth*.5+.045),frontZ=o.z-Math.cos(houseRot)*(depth*.5+.045);
  const sideOffset=side=>[frontX+Math.cos(houseRot)*side,frontZ-Math.sin(houseRot)*side];
@@ -1623,31 +1645,146 @@ if(o.variant===4){
    drawRot(win[0],gy+o.h*.78,win[1]-.08,.48,.42,.045,style.glass,vp,houseRot);
   }
  }
-}else if(o.type==='car'){
- const carYaw=o.rotation||0;
- const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
- const paint=[[.56,.12,.09],[.10,.28,.48],[.72,.68,.53],[.16,.18,.20],[.34,.43,.31]][(o.paint||0)%5];
- // Compact car envelope: every visible part stays inside the main chassis footprint.
- // Removed pickup bed rails, which looked like long floating wings in-game.
- drawRot(o.x,gy+.58,o.z,2.30,.58,4.50,paint,vp,carYaw);
- // One centered cabin with inset dark glass and roof.
- drawRot(o.x,gy+1.02,o.z-.12,1.66,.48,2.05,[.055,.12,.16],vp,carYaw);
- drawRot(o.x,gy+1.07,o.z-.12,1.46,.34,1.82,[.13,.30,.36],vp,carYaw);
- drawRot(o.x,gy+1.32,o.z-.12,1.76,.10,2.14,paint,vp,carYaw);
- if(dist2>34*34)continue;
- // Four tucked-in wheels; their outer faces remain within the body width.
- for(const axle of [-1.34,1.34])for(const side of [-1,1]){
-  const wheel=point(side*.94,axle),hub=point(side*1.075,axle);
-  drawRot(wheel[0],gy+.25,wheel[1],.32,.42,.58,[.035,.042,.046],vp,carYaw);
-  drawRot(hub[0],gy+.25,hub[1],.075,.23,.27,[.38,.40,.39],vp,carYaw);
- }
- // Slim bumpers and lights are narrower than the chassis.
- for(const end of [-1,1]){
-  drawRot(o.x,gy+.48,o.z+end*2.18,1.94,.13,.10,[.12,.14,.15],vp,carYaw);
+ if(o.variant===6){
+  // Contemporary hillside villa: broad glass frontage, balcony and clean roofline.
+  drawRot(o.x,gy+o.h+.18,o.z,o.w+.50,.22,depth+.50,[.83,.82,.73],vp,houseRot);
+  const balconyZ=frontZ-Math.cos(houseRot)*.70,balconyX=frontX+Math.sin(houseRot)*.70;
+  drawRot(balconyX,gy+3.45,balconyZ,o.w*.78,.16,1.35,[.55,.58,.57],vp,houseRot);
+  drawRot(balconyX,gy+4.05,balconyZ-Math.cos(houseRot)*.58,o.w*.78,.10,.10,[.78,.84,.83],vp,houseRot);
   for(const side of [-1,1]){
-   const lamp=point(side*.76,end*2.17);
-   drawRot(lamp[0],gy+.70,lamp[1],.22,.13,.07,end<0?[.88,.85,.66]:[.62,.08,.06],vp,carYaw);
+   const p=sideOffset(side*o.w*.34);
+   drawRot(p[0]+Math.sin(houseRot)*.62,gy+1.25,p[1]-Math.cos(houseRot)*.62,.16,2.45,.16,[.86,.82,.70],vp,houseRot);
   }
+  for(let n=0;n<4;n++){
+   const offset=(n-1.5)*o.w*.19,p=sideOffset(offset);
+   drawRot(p[0]+Math.sin(houseRot)*.08,gy+4.85,p[1]-Math.cos(houseRot)*.08,1.45,1.10,.08,[.08,.32,.43],vp,houseRot);
+  }
+  for(let n=0;n<3;n++)drawRot(o.x+(n-1)*1.3,gy+o.h+.33,o.z,.72,.035,depth*.42,[.12,.19,.24],vp,houseRot+.12);
+ }else if(o.variant===7||o.variant===11){
+  // Three/four-storey town block with repeatable windows and a strong entrance.
+  const floorCount=o.variant===7?3:4,windowColumns=o.w>14?4:3;
+  for(let floor=0;floor<floorCount;floor++){
+   const fy=gy+1.45+floor*2.05;
+   drawRot(o.x,fy-.92,o.z,o.w+.12,.13,depth+.12,style.trim,vp,houseRot);
+   for(let col=0;col<windowColumns;col++){
+    const offset=(col-(windowColumns-1)/2)*(o.w*.78/windowColumns),p=sideOffset(offset);
+    drawRot(p[0]+Math.sin(houseRot)*.075,fy,p[1]-Math.cos(houseRot)*.075,1.18,1.08,.10,style.trim,vp,houseRot);
+    drawRot(p[0]+Math.sin(houseRot)*.14,fy,p[1]-Math.cos(houseRot)*.14,1.00,.91,.055,style.glass,vp,houseRot);
+    drawRot(p[0]+Math.sin(houseRot)*.18,fy,p[1]-Math.cos(houseRot)*.18,.055,.91,.025,[.83,.86,.81],vp,houseRot);
+   }
+  }
+  drawRot(frontX+Math.sin(houseRot)*.20,gy+1.25,frontZ-Math.cos(houseRot)*.20,2.35,2.25,.18,[.12,.18,.22],vp,houseRot);
+  drawRot(frontX+Math.sin(houseRot)*.45,gy+2.65,frontZ-Math.cos(houseRot)*.45,3.8,.22,1.0,style.roof,vp,houseRot);
+  drawRot(o.x,gy+o.h+.30,o.z,o.w+.55,.32,depth+.55,style.trim,vp,houseRot);
+  for(const side of [-1,1]){
+   const sx=o.x+Math.cos(houseRot)*side*(o.w*.5+.07),sz=o.z-Math.sin(houseRot)*side*(o.w*.5+.07);
+   for(let floor=0;floor<floorCount;floor++)for(let col=0;col<2;col++){
+    const pz=sz+(col-.5)*depth*.42;
+    drawRot(sx,gy+1.55+floor*2.05,pz,.09,.92,.72,style.glass,vp,houseRot+Math.PI/2);
+   }
+  }
+ }else if(o.variant===8){
+  // Roadside diner: red canopy, striped awning, wide front windows and terrace.
+  const canopyX=frontX+Math.sin(houseRot)*1.05,canopyZ=frontZ-Math.cos(houseRot)*1.05;
+  drawRot(canopyX,gy+3.05,canopyZ,o.w*.96,.20,2.05,[.76,.18,.11],vp,houseRot);
+  for(let n=0;n<7;n++){
+   const offset=(n-3)*o.w*.135;
+   drawRot(canopyX+Math.cos(houseRot)*offset,gy+3.17,canopyZ,.25,.045,2.0,n%2?[.94,.83,.62]:[.97,.94,.85],vp,houseRot);
+  }
+  drawRot(frontX+Math.sin(houseRot)*.16,gy+4.02,frontZ-Math.cos(houseRot)*.16,o.w*.62,.66,.15,[.12,.20,.25],vp,houseRot);
+  drawRot(frontX+Math.sin(houseRot)*.25,gy+4.02,frontZ-Math.cos(houseRot)*.25,o.w*.48,.30,.055,[.87,.76,.49],vp,houseRot);
+  for(const side of [-1,1]){
+   const p=sideOffset(side*o.w*.40);
+   drawRot(p[0],gy+1.35,p[1],.16,2.55,.16,style.trim,vp,houseRot);
+  }
+  for(let n=0;n<3;n++){
+   const offset=(n-1)*2.1,p=sideOffset(offset);
+   const tx=p[0]+Math.sin(houseRot)*2.15,tz=p[1]-Math.cos(houseRot)*2.15;
+   drawSphere(tx,gy+1.05,tz,.63,.08,.63,[.66,.52,.34],vp);
+   drawRot(tx,gy+.55,tz,.11,.95,.11,[.20,.22,.23],vp,houseRot);
+  }
+ }else if(o.variant===9){
+  // Fuel stop with a detached forecourt canopy and two readable pumps.
+  const canopyX=frontX+Math.sin(houseRot)*2.45,canopyZ=frontZ-Math.cos(houseRot)*2.45;
+  drawRot(canopyX,gy+3.85,canopyZ,o.w*1.02,.22,4.8,[.88,.84,.72],vp,houseRot);
+  drawRot(canopyX,gy+3.98,canopyZ,o.w*1.04,.08,4.82,[.70,.12,.10],vp,houseRot);
+  for(const side of [-1,1])for(const forward of [-1,1]){
+   const x=canopyX+Math.cos(houseRot)*side*o.w*.40+Math.sin(houseRot)*forward*1.78;
+   const z=canopyZ-Math.sin(houseRot)*side*o.w*.40-Math.cos(houseRot)*forward*1.78;
+   drawRot(x,gy+1.85,z,.18,3.65,.18,[.83,.82,.74],vp,houseRot);
+  }
+  for(let n=0;n<2;n++){
+   const p=sideOffset((n-.5)*2.35),x=p[0]+Math.sin(houseRot)*1.35,z=p[1]-Math.cos(houseRot)*1.35;
+   drawRot(x,gy+1.02,z,.62,1.65,.48,[.85,.86,.81],vp,houseRot);
+   drawRot(x,gy+1.10,z-Math.cos(houseRot)*.25,.42,.42,.08,[.08,.20,.25],vp,houseRot);
+   drawRot(x,gy+.32,z,.70,.12,.55,[.26,.28,.27],vp,houseRot);
+  }
+ }else if(o.variant===10){
+  // Industrial workshop with roller shutters, concrete loading apron and roof vents.
+  const door=sideOffset(0),doorX=door[0]+Math.sin(houseRot)*.09,doorZ=door[1]-Math.cos(houseRot)*.09;
+  drawRot(doorX,gy+2.05,doorZ,o.w*.66,3.55,.12,[.12,.18,.21],vp,houseRot);
+  for(let n=0;n<8;n++)drawRot(doorX,gy+.52+n*.42,doorZ-Math.cos(houseRot)*.07,o.w*.62,.045,.045,[.48,.54,.54],vp,houseRot);
+  drawRot(doorX+Math.sin(houseRot)*.20,gy+.12,doorZ-Math.cos(houseRot)*1.0,o.w*.76,.16,1.95,[.46,.47,.43],vp,houseRot);
+  for(const side of [-1,1]){
+   const p=sideOffset(side*o.w*.38);
+   for(let floor=0;floor<3;floor++)drawRot(p[0]+Math.sin(houseRot)*.10,gy+4.65,p[1]-Math.cos(houseRot)*.10,.52,.50,.08,[.10,.32,.42],vp,houseRot);
+  }
+ }
+
+}else if(o.type==='car'){
+ const carYaw=o.rotation||0,style=(o.style||0)%3;
+ const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
+ const box=(lx,y,lz,sx,sy,sz,color)=>{const p=point(lx,lz);drawRot(p[0],gy+y,p[1],sx,sy,sz,color,vp,carYaw)};
+ const sphere=(lx,y,lz,sx,sy,sz,color)=>{const p=point(lx,lz);drawSphere(p[0],gy+y,p[1],sx,sy,sz,color,vp)};
+ const paints=[[.62,.12,.09],[.10,.30,.52],[.70,.68,.56],[.15,.18,.21],[.30,.43,.32],[.55,.42,.18]];
+ const paint=paints[(o.paint||0)%paints.length],dark=[.035,.050,.060],glass=[.055,.18,.23],chrome=[.48,.53,.54];
+ const cabinY=style===1?1.36:style===2?1.22:1.20;
+ box(0,.58,0,2.30,.48,4.52,paint);
+ box(0,.40,0,2.34,.18,3.95,[.09,.12,.13]);
+ box(0,.86,-1.43,2.16,.22,1.05,paint);
+ box(0,.82,1.58,2.12,.20,.82,paint);
+ if(style===1){
+  box(0,cabinY,.02,1.84,.83,2.72,dark);
+  box(0,1.77,.02,1.72,.13,2.56,paint);
+  box(0,1.79,-.02,1.55,.055,2.35,[.16,.20,.22]);
+ }else if(style===2){
+  box(0,cabinY,-.72,1.82,.70,1.92,dark);
+  box(0,1.61,-.72,1.70,.12,1.78,paint);
+  box(0,.92,1.43,1.78,.10,1.25,[.13,.16,.17]);
+  for(const side of [-1,1])box(side*.91,1.12,1.42,.12,.42,1.45,paint);
+  box(0,1.11,2.02,1.78,.40,.12,paint);
+ }else{
+  box(0,cabinY,-.10,1.78,.68,2.26,dark);
+  box(0,1.54,-.10,1.68,.12,2.12,paint);
+ }
+ box(0,cabinY+.03,-1.22,1.42,.43,.075,glass);
+ box(0,cabinY+.03,.99,1.38,.40,.075,glass);
+ for(const side of [-1,1]){
+  const sideX=side*(style===1?.94:.91);
+  box(sideX,cabinY,-.61,.055,.40,.88,glass);
+  box(sideX,cabinY,.43,.055,.38,.72,glass);
+  box(sideX,cabinY+.24,-.05,.075,.075,.14,chrome);
+  box(side*1.10,.54,-1.66,.12,.17,.54,[.18,.20,.21]);
+  box(side*1.10,.54,1.72,.12,.17,.48,[.18,.20,.21]);
+  sphere(side*1.12,1.13,-.78,.14,.12,.19,paint);
+ }
+ for(const axle of [-1.40,1.40])for(const side of [-1,1]){
+  sphere(side*1.02,.34,axle,.22,.35,.35,dark);
+  sphere(side*1.155,.34,axle,.065,.19,.19,chrome);
+  sphere(side*1.205,.34,axle,.035,.075,.075,[.18,.24,.27]);
+ }
+ box(0,.62,-2.285,.92,.25,.055,[.055,.075,.083]);
+ box(0,.67,-2.32,.50,.07,.035,chrome);
+ for(const side of [-1,1]){
+  box(side*.78,.78,-2.30,.34,.22,.075,[.94,.84,.59]);
+  box(side*.81,.70,2.29,.29,.17,.075,[.70,.055,.035]);
+ }
+ box(0,.34,-2.29,1.72,.11,.09,[.15,.17,.18]);
+ if(dist2>42*42)continue;
+ for(const side of [-1,1]){
+  box(side*1.02,1.22,-.70,.07,.15,.24,[.11,.16,.18]);
+  box(side*1.165,.86,.04,.025,.035,.58,[.30,.33,.32]);
+  if(style===1)box(side*.68,1.86,.02,.055,.045,2.10,[.20,.24,.26]);
  }
 }else if(o.type==='rock'){drawSphere(o.x,gy+o.s*.43,o.z,o.s*1.22,o.s*.72,o.s,[.37,.40,.38],vp);drawSphere(o.x-.16*o.s,gy+o.s*.72,o.z+.08*o.s,o.s*.72,o.s*.48,o.s*.7,[.44,.46,.43],vp)}else if(o.type==='crate'){draw(o.x,gy+.58,o.z,1.05,1.05,1.05,[.39,.27,.15],vp);draw(o.x,gy+.58,o.z-.54,.12,.95,.04,[.65,.48,.25],vp);draw(o.x,gy+.58,o.z+.54,.12,.95,.04,[.65,.48,.25],vp)}else if(o.type==='wall')drawRot(o.x,gy+1.5,o.z,3.5,3,.35,[.38,.72,.68],vp,o.rotation||0)}
 for(const l of lootDrops){const gy=terrainY(l.x,l.z);if(l.type==='weapon'){drawGroundWeapon(l.x,gy,l.z,l.weapon?.id||'rifle',vp,-.62+Math.sin(elapsed*1.1+l.x*.17)*.10,l.weapon?.rarity||'common')}else if(l.type==='ammo'){drawRot(l.x,gy+.15,l.z,.78,.28,.58,[.48,.31,.12],vp,.22);drawRot(l.x,gy+.31,l.z,.72,.08,.52,[.72,.51,.22],vp,.22);for(let n=0;n<5;n++){const ax=l.x-.27+n*.135;draw(ax,gy+.43,l.z-.12,.075,.22,.075,[.78,.67,.35],vp);drawSphere(ax,gy+.55,l.z-.12,.055,.07,.055,[.88,.78,.48],vp)}}else{const col=l.type==='medkit'?[.2,.9,.35]:[.2,.65,1];drawRot(l.x,gy+.28,l.z,.58,.48,.48,col,vp,.18);drawSphere(l.x,gy+.58,l.z,.22,.13,.22,[.92,.94,.9],vp);if(l.type==='medkit')drawRot(l.x,gy+.59,l.z,.12,.38,.08,[.88,.12,.12],vp,0)}}
