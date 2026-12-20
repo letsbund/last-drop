@@ -238,8 +238,12 @@ void main(){
  if(terrainMode>.5){
   float detail=.5+.5*sin(worldPos.x*.075+worldPos.z*.057)*cos(worldPos.z*.061-worldPos.x*.043);
   float biome=.5+.5*sin(worldPos.x*.024-worldPos.z*.019);
+  float patch=.5+.5*sin(worldPos.x*.17+sin(worldPos.z*.13))*cos(worldPos.z*.15-worldPos.x*.09);
+  float soil=.5+.5*sin(worldPos.x*.31+worldPos.z*.27)*cos(worldPos.z*.23-worldPos.x*.29);
   float slope=1.0-clamp(worldNormal.y,0.0,1.0);
-  vec3 meadow=mix(vec3(.17,.33,.17),vec3(.32,.49,.22),detail);
+  vec3 meadow=mix(vec3(.12,.27,.13),vec3(.34,.52,.23),detail);
+  meadow=mix(meadow,vec3(.10,.22,.11),smoothstep(.62,.86,patch)*.30);
+  meadow=mix(meadow,vec3(.40,.36,.25),smoothstep(.68,.92,soil)*.12);
   meadow=mix(meadow,vec3(.12,.25,.14),smoothstep(.55,.80,biome)*.30);
   meadow=mix(meadow,vec3(.43,.41,.34),smoothstep(.28,.64,slope)*.78);
   float lakeDist=length(vec2((worldPos.x-28.0)/13.0,(worldPos.z+37.0)/10.7));
@@ -248,9 +252,9 @@ void main(){
   surface=meadow;
   grain=1.0+(detail-.5)*.045;
  }
- float haze=smoothstep(58.0,132.0,length(worldPos.xz));
+ float haze=smoothstep(92.0,178.0,length(worldPos.xz));
  vec3 c=surface*grain*(light+skyFill);
- c=mix(c,vec3(.66,.79,.84),haze*.62);
+ c=mix(c,vec3(.66,.79,.84),haze*.40);
  c=c/(c+vec3(.22));
  c=pow(max(c,vec3(0.0)),vec3(.92));
  gl_FragColor=vec4(c,1.0);
@@ -358,7 +362,7 @@ const spherePB=gl.createBuffer(),sphereNB=gl.createBuffer();gl.bindBuffer(gl.ARR
 let boundGeometry='cube';
 function bindCubeGeometry(){if(boundGeometry==='cube')return;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube'}
 function bindSphereGeometry(){if(boundGeometry==='sphere')return;gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='sphere'}
-const terrainPos=[],terrainNor=[],TERRAIN_SEG=128,TERRAIN_SIZE=240,TERRAIN_ORIGIN=-120;
+const terrainPos=[],terrainNor=[],TERRAIN_SEG=160,TERRAIN_SIZE=240,TERRAIN_ORIGIN=-120;
 for(let iz=0;iz<TERRAIN_SEG;iz++)for(let ix=0;ix<TERRAIN_SEG;ix++){const x0=TERRAIN_ORIGIN+TERRAIN_SIZE*ix/TERRAIN_SEG,x1=TERRAIN_ORIGIN+TERRAIN_SIZE*(ix+1)/TERRAIN_SEG,z0=TERRAIN_ORIGIN+TERRAIN_SIZE*iz/TERRAIN_SEG,z1=TERRAIN_ORIGIN+TERRAIN_SIZE*(iz+1)/TERRAIN_SEG;for(const [x,z] of [[x0,z0],[x1,z0],[x1,z1],[x0,z0],[x1,z1],[x0,z1]]){const y=terrainY(x,z),dx=(terrainY(x+.18,z)-terrainY(x-.18,z))/.36,dz=(terrainY(x,z+.18)-terrainY(x,z-.18))/.36;terrainPos.push(x,y,z);terrainNor.push(...norm([-dx,1,-dz]))}}
 const terrainPB=gl.createBuffer(),terrainNB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainPos),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainNor),gl.STATIC_DRAW);const terrainCount=terrainPos.length/3;
 function drawTerrain(vp){gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='terrain';const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,1);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,[.29,.52,.25]);gl.drawArrays(gl.TRIANGLES,0,terrainCount);gl.uniform1f(uTerrain,0);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube'}
@@ -1613,20 +1617,21 @@ for(const rock of DECORATIVE_BOULDERS)draw(rock.x,rock.baseY+.35,rock.z,1.1,.7,1
 drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);drawGroundRing(vp,28,-37,13.05,10.65,.62,.045,[.66,.59,.39],48);
 const towerY=terrainY(-18,-48);draw(-18,towerY+3,-48,2.4,6,2.4,[.38,.34,.27],vp);draw(-18,towerY+6.2,-48,4.2,.8,4.2,[.25,.23,.20],vp);draw(-18,towerY+8.2,-48,1.1,3.5,1.1,[.28,.30,.29],vp);draw(-18,towerY+10.2,-48,2.2,.35,2.2,[.78,.65,.34],vp);
 const renderForwardX=Math.sin(yaw),renderForwardZ=-Math.cos(yaw);
-for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*100)continue;const dist=Math.sqrt(dist2||.0001);if(dist>24&&(dx*renderForwardX+dz*renderForwardZ)/dist<-.46)continue;const gy=o._baseY??terrainY(o.x,o.z);if(o.type==='tree'){
+for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>150*150)continue;const dist=Math.sqrt(dist2||.0001);if(dist>24&&(dx*renderForwardX+dz*renderForwardZ)/dist<-.46)continue;const gy=o._baseY??terrainY(o.x,o.z);if(o.type==='tree'){
  const sc=o.scale||1,variant=(o.variant||0)%5,canopyColors=[[.09,.31,.14],[.10,.36,.15],[.20,.40,.19],[.075,.25,.13],[.38,.27,.12]];
  drawSphere(o.x,gy+.10,o.z,1.02*sc,.14,1.02*sc,[.10,.18,.11],vp);draw(o.x,gy+1.02*sc,o.z,variant===2?.22:.34,2.05*sc,variant===2?.22:.34,[.29,.17,.10],vp);
- if(dist2>40*40){drawSphere(o.x,gy+2.68*sc,o.z,1.18*sc,1.36*sc,1.12*sc,canopyColors[variant],vp);continue;}
+ if(dist2>74*74){drawSphere(o.x,gy+2.68*sc,o.z,1.18*sc,1.36*sc,1.12*sc,canopyColors[variant],vp);continue;}
+ if(dist2>48*48){drawSphere(o.x,gy+2.45*sc,o.z,1.18*sc,1.28*sc,1.12*sc,canopyColors[variant],vp);drawSphere(o.x+.55*sc,gy+2.82*sc,o.z-.20*sc,.70*sc,.90*sc,.72*sc,canopyColors[(variant+1)%5],vp);continue;}
  if(variant===0){drawSphere(o.x,gy+1.78*sc,o.z,.94*sc,.90*sc,.94*sc,[.09,.31,.14],vp);drawSphere(o.x,gy+2.43*sc,o.z,.76*sc,.91*sc,.76*sc,[.08,.32,.13],vp);drawSphere(o.x,gy+3.06*sc,o.z,.56*sc,.78*sc,.56*sc,[.12,.39,.16],vp)}
  else if(variant===1){drawSphere(o.x,gy+2.55*sc,o.z,1.48*sc,1.54*sc,1.42*sc,[.10,.36,.15],vp);drawSphere(o.x-.76*sc,gy+2.48*sc,o.z+.14,.94*sc,1.08*sc,.96*sc,[.12,.40,.17],vp);drawSphere(o.x+.76*sc,gy+2.83*sc,o.z-.10,.92*sc,1.18*sc,.94*sc,[.14,.43,.18],vp);drawSphere(o.x+.05*sc,gy+3.52*sc,o.z+.05,.75*sc,.91*sc,.78*sc,[.17,.47,.20],vp)}
  else if(variant===2){drawSphere(o.x,gy+2.62*sc,o.z,.90*sc,1.72*sc,.88*sc,[.20,.40,.19],vp);drawSphere(o.x-.36*sc,gy+2.86*sc,o.z+.08,.64*sc,1.02*sc,.68*sc,[.23,.46,.21],vp);drawSphere(o.x+.38*sc,gy+3.18*sc,o.z-.06,.62*sc,1.04*sc,.64*sc,[.15,.37,.18],vp)}
  else if(variant===3){drawSphere(o.x,gy+2.05*sc,o.z,.86*sc,.98*sc,.86*sc,[.065,.23,.12],vp);drawSphere(o.x,gy+2.78*sc,o.z,.68*sc,.88*sc,.68*sc,[.07,.27,.13],vp);drawSphere(o.x,gy+3.43*sc,o.z,.48*sc,.72*sc,.48*sc,[.09,.31,.15],vp)}
  else{drawSphere(o.x,gy+2.55*sc,o.z,1.26*sc,1.28*sc,1.20*sc,[.40,.28,.12],vp);drawSphere(o.x-.66*sc,gy+2.60*sc,o.z+.10,.80*sc,.92*sc,.82*sc,[.46,.31,.13],vp);drawSphere(o.x+.66*sc,gy+2.82*sc,o.z-.10,.82*sc,.98*sc,.84*sc,[.34,.34,.12],vp)}
 }else if(o.type==='shrub'){
- if(dist2>48*48)continue;const sc=o.scale||1,c=(o.variant||0)%4,colors=[[.10,.29,.12],[.18,.34,.14],[.25,.31,.12],[.10,.25,.21]],color=colors[c];
+ if(dist2>68*68)continue;const sc=o.scale||1,c=(o.variant||0)%4,colors=[[.10,.29,.12],[.18,.34,.14],[.25,.31,.12],[.10,.25,.21]],color=colors[c];
  drawSphere(o.x,gy+.40*sc,o.z,.78*sc,.52*sc,.70*sc,color,vp);drawSphere(o.x-.38*sc,gy+.35*sc,o.z+.12*sc,.48*sc,.38*sc,.48*sc,color,vp);if(dist2<26*26)drawSphere(o.x+.36*sc,gy+.42*sc,o.z-.10*sc,.46*sc,.40*sc,.47*sc,[color[0]*1.12,color[1]*1.10,color[2]*1.08],vp);
 }else if(o.type==='tuft'){
- if(dist2>36*36)continue;const sc=o.scale||1,c=(o.variant||0)%4,color=c===3?[.48,.53,.27]:c===2?[.34,.48,.22]:[.25,.43,.18];
+ if(dist2>54*54)continue;const sc=o.scale||1,c=(o.variant||0)%4,color=c===3?[.48,.53,.27]:c===2?[.34,.48,.22]:[.25,.43,.18];
  drawSphere(o.x,gy+.10*sc,o.z,.55*sc,.10*sc,.42*sc,[.17,.30,.13],vp);drawRot(o.x-.20*sc,gy+.31*sc,o.z,.12*sc,.46*sc,.11*sc,color,vp,-.35);drawRot(o.x+.13*sc,gy+.28*sc,o.z+.10*sc,.12*sc,.40*sc,.11*sc,color,vp,.42);if(dist2<20*20)drawRot(o.x+.02*sc,gy+.32*sc,o.z-.15*sc,.11*sc,.52*sc,.10*sc,[.34,.51,.22],vp,.08);
 }else if(o.type==='house'){
  const houseRot=o.rotation||0,depth=o.depth||6.8;
@@ -1657,7 +1662,7 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
  drawRot(o.x,gy+.16,o.z,o.w+.08,.28,depth+.08,[.28,.27,.24],vp,houseRot);
  drawRot(o.x,gy+o.h+.10,o.z,o.w+.42,.23,depth+.42,style.roof,vp,houseRot);
  drawRot(o.x,gy+o.h+.235,o.z,o.w+.28,.055,depth+.28,style.trim,vp,houseRot);
- if(dist2>34*34)continue;
+ if(dist2>88*88)continue;
  drawRot(frontX,gy+o.h*.93,frontZ,o.w*.88,.12,.09,style.trim,vp,houseRot);
  const door=sideOffset(-o.w*.08);
  drawRot(door[0],gy+.79,door[1],.82,1.52,.13,[.22,.14,.10],vp,houseRot);
@@ -1670,6 +1675,15 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
   {const glass=frontOffset(win,.045),mullion=frontOffset(win,.073),sill=frontOffset(win,.075);drawRot(glass[0],gy+o.h*.66,glass[1],.78,.62,.045,style.glass,vp,houseRot);drawRot(mullion[0],gy+o.h*.66,mullion[1],.075,.62,.025,[.83,.87,.82],vp,houseRot);drawRot(sill[0],gy+o.h*.66,sill[1],.78,.065,.025,style.trim,vp,houseRot)}
  }
  if(o.h>4.8)for(const side of [-1,1]){const win=sideOffset(side*o.w*.23),frame=frontOffset(win,.015),glass=frontOffset(win,.06);drawRot(frame[0],gy+o.h*.87,frame[1],.62,.48,.08,style.trim,vp,houseRot);drawRot(glass[0],gy+o.h*.87,glass[1],.50,.36,.035,style.glass,vp,houseRot)}
+ if(dist2<62*62){
+  for(const side of [-1,1])for(let col=0;col<2;col++){
+   const p=housePoint(side*(o.w*.5+.075),(col-.5)*depth*.46);
+   drawRot(p[0],gy+o.h*.63,p[1],.78,.70,.075,style.trim,vp,houseRot+Math.PI/2);
+   const glass=housePoint(side*(o.w*.5+.12),(col-.5)*depth*.46);
+   drawRot(glass[0],gy+o.h*.63,glass[1],.65,.57,.035,style.glass,vp,houseRot+Math.PI/2);
+  }
+ }
+ if(dist2>52*52)continue;
  if(o.variant===0||o.variant===3){
   {const awning=frontOffset(front,.52);drawRot(awning[0],gy+2.10,awning[1],o.w*.43,.14,.82,style.roof,vp,houseRot)}
   for(const side of [-1,1]){const p=frontOffset(sideOffset(side*o.w*.23),.55);drawRot(p[0],gy+1.05,p[1],.11,1.95,.11,style.trim,vp,houseRot)}
@@ -1787,12 +1801,13 @@ else if(o.variant===12){
   drawRot(o.x,gy+o.h+.22,o.z,o.w+.42,.18,depth+.42,style.trim,vp,houseRot);const balcony=housePoint(0,-(depth*.5+.66));drawRot(balcony[0],gy+2.55,balcony[1],o.w*.75,.14,1.20,[.54,.59,.57],vp,houseRot);const rail=housePoint(0,-(depth*.5+1.22));drawRot(rail[0],gy+3.08,rail[1],o.w*.75,.10,.10,[.83,.87,.84],vp,houseRot);for(let n=0;n<3;n++){const panel=housePoint((n-1)*o.w*.22,depth*.20);drawRot(panel[0],gy+o.h+.34,panel[1],1,.035,.68,[.08,.19,.25],vp,houseRot)}
  }
 }else if(o.type==='bench'){
- if(dist2>58*58)continue;const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],seat=pt(0,0);drawRot(seat[0],gy+.72,seat[1],2,.16,.58,[.43,.27,.14],vp,a);drawRot(seat[0],gy+1.18,seat[1]+Math.cos(a)*.23,2,.72,.14,[.40,.25,.13],vp,a);for(const side of [-.72,.72]){const p=pt(side,0);drawRot(p[0],gy+.38,p[1],.13,.72,.13,[.22,.23,.22],vp,a)}
+ if(dist2>92*92)continue;const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],seat=pt(0,0);drawRot(seat[0],gy+.72,seat[1],2,.16,.58,[.43,.27,.14],vp,a);drawRot(seat[0],gy+1.18,seat[1]+Math.cos(a)*.23,2,.72,.14,[.40,.25,.13],vp,a);for(const side of [-.72,.72]){const p=pt(side,0);drawRot(p[0],gy+.38,p[1],.13,.72,.13,[.22,.23,.22],vp,a)}
 }else if(o.type==='busStop'){
- if(dist2>72*72)continue;const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],roof=pt(0,0);drawRot(roof[0],gy+2.25,roof[1],3.05,.18,1.45,[.17,.25,.28],vp,a);for(const side of [-1,1]){const p=pt(side*1.35,0);drawRot(p[0],gy+1.10,p[1],.10,2.20,.10,[.68,.72,.68],vp,a)}const back=pt(0,.65);drawRot(back[0],gy+1.15,back[1],2.65,1.85,.07,[.12,.30,.34],vp,a);const seat=pt(0,-.2);drawRot(seat[0],gy+.67,seat[1],1.85,.13,.48,[.43,.27,.14],vp,a);const post=pt(1.82,-.18);drawRot(post[0],gy+1.38,post[1],.10,2.75,.10,[.20,.24,.25],vp,a);drawRot(post[0],gy+2.72,post[1],.78,.72,.12,[.90,.79,.43],vp,a);
+ if(dist2>112*112)continue;const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],roof=pt(0,0);drawRot(roof[0],gy+2.25,roof[1],3.05,.18,1.45,[.17,.25,.28],vp,a);for(const side of [-1,1]){const p=pt(side*1.35,0);drawRot(p[0],gy+1.10,p[1],.10,2.20,.10,[.68,.72,.68],vp,a)}const back=pt(0,.65);drawRot(back[0],gy+1.15,back[1],2.65,1.85,.07,[.12,.30,.34],vp,a);const seat=pt(0,-.2);drawRot(seat[0],gy+.67,seat[1],1.85,.13,.48,[.43,.27,.14],vp,a);const post=pt(1.82,-.18);drawRot(post[0],gy+1.38,post[1],.10,2.75,.10,[.20,.24,.25],vp,a);drawRot(post[0],gy+2.72,post[1],.78,.72,.12,[.90,.79,.43],vp,a);
 }else if(o.type==='streetlight'){
- if(dist2>72*72)continue;drawRot(o.x,gy+3.45,o.z,.14,6.9,.14,[.20,.23,.23],vp,0);drawRot(o.x+.70,gy+6.65,o.z,.95,.14,.18,[.22,.25,.25],vp,0);drawSphere(o.x+1.08,gy+6.60,o.z,.25,.14,.28,[.92,.83,.50],vp);
+ if(dist2>132*132)continue;drawRot(o.x,gy+3.45,o.z,.14,6.9,.14,[.20,.23,.23],vp,0);drawRot(o.x+.70,gy+6.65,o.z,.95,.14,.18,[.22,.25,.25],vp,0);drawSphere(o.x+1.08,gy+6.60,o.z,.25,.14,.28,[.92,.83,.50],vp);
 }else if(o.type==='bus'){
+ if(dist2>138*138)continue;
  const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],box=(lx,y,lz,sx,sy,sz,color)=>{const p=pt(lx,lz);drawRot(p[0],gy+y,p[1],sx,sy,sz,color,vp,a)};box(0,.93,0,2.82,1.52,7.45,[.84,.77,.57]);box(0,1.84,.10,2.70,.30,7.22,[.18,.25,.27]);box(0,1.02,-3.77,2.30,.78,.09,[.08,.25,.30]);box(0,1.01,3.77,2.28,.72,.09,[.08,.22,.27]);for(const side of [-1,1])for(let n=0;n<5;n++)box(side*1.425,1.68,-2.62+n*1.28,.07,.68,.94,[.10,.33,.39]);for(const side of [-1,1])for(const z of [-2.45,2.45]){const p=pt(side*1.37,z);drawSphere(p[0],gy+.48,p[1],.34,.48,.34,[.055,.065,.07],vp);drawSphere(p[0],gy+.48,p[1],.17,.20,.17,[.48,.50,.48],vp)}box(0,2.12,-.20,2.18,.10,6.95,[.78,.18,.11]);
 }else if(o.type==='car'){
  const carYaw=o.rotation||0,style=(o.style||0)%3;
