@@ -486,6 +486,15 @@ const ROAD_PATHS=[
  {width:5.4,markings:false,points:[[-78,-10],[-42,20],[0,58],[40,82],[78,108]]}
 ];
 function roadSegmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den));return Math.hypot(x-(a[0]+dx*t),z-(a[1]+dz*t))}
+function roadFacingAngle(x,z){
+ let best=Infinity,faceX=0,faceZ=0;
+ for(const path of ROAD_PATHS)for(let i=1;i<path.points.length;i++){
+  const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[1]-a[1],den=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/den));
+  const qx=a[0]+dx*t,qz=a[1]+dz*t,d=(qx-x)*(qx-x)+(qz-z)*(qz-z);
+  if(d<best){best=d;faceX=qx-x;faceZ=qz-z}
+ }
+ return Math.atan2(-faceZ,faceX);
+}
 function nearNewRoad(x,z,pad=0){for(const path of ROAD_PATHS)for(let i=1;i<path.points.length;i++)if(roadSegmentDistance(x,z,path.points[i-1],path.points[i])<path.width*.5+pad)return true;return false}
 function terrainRawY(x,z){
  const broad=Math.sin(x*.071+1.1)*.72+Math.cos(z*.063-.7)*.62+Math.sin((x+z)*.043)*.42+Math.cos((x-z)*.052)*.28;
@@ -502,12 +511,13 @@ function terrainRawY(x,z){
  return broad+ridge+westHill+eastHill+southLowland+basin+northRidge+eastRidge+southwestShoulder+southValley;
 }
 function terrainY(x,z){let y=terrainRawY(x,z);if(z>-118&&z<118){const ax=Math.abs(x),t=Math.max(0,Math.min(1,(ax-4.2)/3.2)),blend=t*t*(3-2*t);y=y*(1-blend)+terrainRawY(0,z)*blend;}return y}
+const BOULDER_LAYOUT=[[-104,-100],[112,112],[112,-112],[-112,112],[88,4],[-8,76],[-92,8],[8,-96],[-56,-52],[60,72],[68,-64],[-52,112],[-112,-44],[-52,-112],[-60,48],[28,112],[112,-40],[112,48],[56,-112],[-112,48],[-88,80],[68,112],[-28,-84],[68,40]];
 function reservedSpot(x,z,pad=0){
  if(Math.hypot(x,z)<14+pad)return true;
  if(Math.abs(x)<5.4+pad&&z<5&&z>-118)return true;
  if(Math.sqrt(((x-28)/(12.8+pad))**2+((z+37)/(10.4+pad))**2)<1.08)return true;
  if(Math.hypot(x+18,z+48)<5+pad)return true;
- for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6;if(Math.hypot(x-Math.cos(a)*r,z-Math.sin(a)*r)<2.7+pad)return true}
+ for(const rock of BOULDER_LAYOUT)if(Math.hypot(x-rock[0],z-rock[1])<2.7+pad)return true
  return nearNewRoad(x,z,pad+1.15);
 }
 let objects=[];
@@ -527,7 +537,10 @@ for(const landmark of landmarkHouses){
  const clearance=Math.hypot(landmark.w*.58,landmark.depth*.58);
  if(!reservedSpot(landmark.x,landmark.z,4.4)&&!overlapsPlaced(landmark.x,landmark.z,clearance))objects.push(landmark);
 }
-placeBatch(32,(x,z)=>({type:'house',x,z,w:seeded(6.2,9.0),h:seeded(4.0,6.6),variant:Math.floor(mapRand()*16),depth:seeded(6.0,9.2),rotation:Math.floor(mapRand()*4)*Math.PI/2}),7.4,106,4.8);
+placeBatch(32,(x,z)=>{
+ const variant=Math.floor(mapRand()*16),h=variant===7?7.3:variant===11?9.6:seeded(4.0,6.6);
+ return {type:'house',x,z,w:seeded(6.2,9.0),h,variant,depth:seeded(6.0,9.2),rotation:Math.floor(mapRand()*4)*Math.PI/2};
+},7.4,106,4.8);
 function placeParkedCars(){
  const spots=[
   [-4.95,-100,0],[4.95,-38,0],[-4.95,29,0],[4.95,96,0],
@@ -546,6 +559,18 @@ function placeParkedCars(){
  }
 }
 placeParkedCars();
+function placeRoadParkedCars(){
+ const roadCars=[
+  {x:-1.62,z:-40,rotation:0,style:2,paint:4},
+  {x:1.62,z:28,rotation:0,style:1,paint:2}
+ ];
+ for(const parked of roadCars){
+  const car={type:'car',...parked,w:parked.style===1?2.65:2.55,h:parked.style===1?1.95:1.72,depth:parked.style===2?5.0:4.8};
+  const clearance=Math.hypot(car.w*.5,car.depth*.5);
+  if(!overlapsPlaced(car.x,car.z,clearance*.72))objects.push(car);
+ }
+}
+placeRoadParkedCars();
 function placeForestBatch(count){
  const groves=[[-82,-35,24],[-82,78,23],[82,74,24],[90,-72,20],[-8,94,18],[12,-94,18]];let made=0,tries=0;
  while(made<count&&tries<count*240){tries++;const g=groves[Math.floor(mapRand()*groves.length)],x=seeded(g[0]-g[2],g[0]+g[2]),z=seeded(g[1]-g[2],g[1]+g[2]);if(reservedSpot(x,z,1)||overlapsPlaced(x,z,1.9))continue;objects.push({type:'tree',x,z,scale:seeded(.82,1.28),variant:Math.floor(mapRand()*3)});made++}
@@ -555,13 +580,14 @@ const forestPlaced=placeForestBatch(140);if(forestPlaced<140)placeBatch(140-fore
 placeBatch(60,(x,z)=>({type:'rock',x,z,s:seeded(.48,1.12),variant:Math.floor(mapRand()*3)}),1.35,114,1);
 placeBatch(46,(x,z)=>({type:'crate',x,z}),.95,110,1);
 placeBatch(24,(x,z)=>({type:'wall',x,z,rotation:Math.floor(mapRand()*4)*Math.PI/2}),2.0,110,1.6);
-placeBatch(52,(x,z)=>({type:'shrub',x,z,scale:seeded(.72,1.18),variant:Math.floor(mapRand()*4)}),1.35,114,1.2);
-placeBatch(56,(x,z)=>({type:'tuft',x,z,scale:seeded(.75,1.35),variant:Math.floor(mapRand()*4)}),.55,114,.7);
+placeBatch(78,(x,z)=>({type:'shrub',x,z,scale:seeded(.72,1.22),variant:Math.floor(mapRand()*4)}),1.35,114,1.2);
+placeBatch(112,(x,z)=>({type:'tuft',x,z,scale:seeded(.75,1.42),variant:Math.floor(mapRand()*4)}),.55,114,.7);
 function addFixedProp(o){
  const radius=o.type==='bus'?Math.hypot(o.w*.5,o.depth*.5):o.type==='busStop'?1.9:o.type==='bench'?1.5:o.type==='streetProp'?.7:.5;
  if(Math.hypot(o.x,o.z)<20||Math.hypot((o.x-28)/12.8,(o.z+37)/10.4)<1.25||Math.hypot(o.x+18,o.z+48)<6)return false;
  const roadPad=o.type==='bus'?.15:o.type==='busStop'?.95:o.type==='bench'?.5:o.type==='streetProp'?.55:.2;
  if(nearNewRoad(o.x,o.z,roadPad)||overlapsPlaced(o.x,o.z,radius*.55))return false;
+ if(o.type==='streetlight')o.rotation=roadFacingAngle(o.x,o.z);
  objects.push(o);return true;
 }
 for(const [x,z] of [[-60,-79],[60,-79],[-45,65],[45,65]])addFixedProp({type:'bus',x,z,w:2.9,h:2.35,depth:7.6,rotation:Math.PI/2,paint:0});
@@ -681,10 +707,7 @@ function rebuildObjectSpatialGrid(){
 }
 rebuildObjectSpatialGrid();
 const TOWER_BASE_Y=terrainY(-18,-48);
-const DECORATIVE_BOULDERS=Array.from({length:24},(_,i)=>{
- const a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;
- return {x,z,baseY:terrainY(x,z)};
-});
+const DECORATIVE_BOULDERS=BOULDER_LAYOUT.map(([x,z])=>({x,z,baseY:terrainY(x,z)}));
 let buildRotation=0;
 let gameMode='battle';
 let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false,playerShotPulse=0,zoneX=0,zoneZ=0,lastMinimapDraw=0,lastHudUpdate=0,lastInteractHintUpdate=0;
@@ -1724,19 +1747,21 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>150*1
  drawRot(door[0],gy+.79,door[1],.82,1.52,.13,[.22,.14,.10],vp,houseRot);
  {const face=frontOffset(door,.035);drawRot(face[0],gy+.79,face[1],.68,1.38,.035,[.39,.25,.16],vp,houseRot)}
  {const knob=housePoint(-o.w*.08+.22,-(depth*.5+.15));drawSphere(knob[0],gy+.78,knob[1],.055,.055,.055,[.88,.69,.32],vp)}
- const windowCount=o.w>7.2?3:2;
- for(let wi=0;wi<windowCount;wi++){
-  const offset=(wi-(windowCount-1)/2)*(o.w*.58/windowCount),win=sideOffset(offset);
-  drawRot(win[0],gy+o.h*.66,win[1],.94,.78,.11,style.trim,vp,houseRot);
-  {const glass=frontOffset(win,.045),mullion=frontOffset(win,.073),sill=frontOffset(win,.075);drawRot(glass[0],gy+o.h*.66,glass[1],.78,.62,.045,style.glass,vp,houseRot);drawRot(mullion[0],gy+o.h*.66,mullion[1],.075,.62,.025,[.83,.87,.82],vp,houseRot);drawRot(sill[0],gy+o.h*.66,sill[1],.78,.065,.025,style.trim,vp,houseRot)}
- }
- if(o.h>4.8)for(const side of [-1,1]){const win=sideOffset(side*o.w*.23),frame=frontOffset(win,.015),glass=frontOffset(win,.06);drawRot(frame[0],gy+o.h*.87,frame[1],.62,.48,.08,style.trim,vp,houseRot);drawRot(glass[0],gy+o.h*.87,glass[1],.50,.36,.035,style.glass,vp,houseRot)}
- if(dist2<62*62){
-  for(const side of [-1,1])for(let col=0;col<2;col++){
-   const p=housePoint(side*(o.w*.5+.075),(col-.5)*depth*.46);
-   drawRot(p[0],gy+o.h*.63,p[1],.78,.70,.075,style.trim,vp,houseRot+Math.PI/2);
-   const glass=housePoint(side*(o.w*.5+.12),(col-.5)*depth*.46);
-   drawRot(glass[0],gy+o.h*.63,glass[1],.65,.57,.035,style.glass,vp,houseRot+Math.PI/2);
+ if(o.variant!==7&&o.variant!==11){
+  const windowCount=o.w>7.2?3:2;
+  for(let wi=0;wi<windowCount;wi++){
+   const offset=(wi-(windowCount-1)/2)*(o.w*.58/windowCount),win=sideOffset(offset);
+   drawRot(win[0],gy+o.h*.66,win[1],.94,.78,.11,style.trim,vp,houseRot);
+   {const glass=frontOffset(win,.045),mullion=frontOffset(win,.073),sill=frontOffset(win,.075);drawRot(glass[0],gy+o.h*.66,glass[1],.78,.62,.045,style.glass,vp,houseRot);drawRot(mullion[0],gy+o.h*.66,mullion[1],.075,.62,.025,[.83,.87,.82],vp,houseRot);drawRot(sill[0],gy+o.h*.66,sill[1],.78,.065,.025,style.trim,vp,houseRot)}
+  }
+  if(o.h>4.8)for(const side of [-1,1]){const win=sideOffset(side*o.w*.23),frame=frontOffset(win,.015),glass=frontOffset(win,.06);drawRot(frame[0],gy+o.h*.87,frame[1],.62,.48,.08,style.trim,vp,houseRot);drawRot(glass[0],gy+o.h*.87,glass[1],.50,.36,.035,style.glass,vp,houseRot)}
+  if(dist2<62*62){
+   for(const side of [-1,1])for(let col=0;col<2;col++){
+    const p=housePoint(side*(o.w*.5+.075),(col-.5)*depth*.46);
+    drawRot(p[0],gy+o.h*.63,p[1],.78,.70,.075,style.trim,vp,houseRot+Math.PI/2);
+    const glass=housePoint(side*(o.w*.5+.12),(col-.5)*depth*.46);
+    drawRot(glass[0],gy+o.h*.63,glass[1],.65,.57,.035,style.glass,vp,houseRot+Math.PI/2);
+   }
   }
  }
  if(dist2>52*52)continue;
@@ -1782,9 +1807,11 @@ if(o.variant===4){
   for(let n=0;n<3;n++){const panel=housePoint((n-1)*1.3,0);drawRot(panel[0],gy+o.h+.33,panel[1],.72,.035,depth*.42,[.12,.19,.24],vp,houseRot+.12)}
  }else if(o.variant===7||o.variant===11){
   // Three/four-storey town block with repeatable windows and a strong entrance.
-  const floorCount=o.variant===7?3:4,windowColumns=o.w>14?4:3;
+  const desiredFloors=o.variant===7?3:4,windowColumns=o.w>14?4:3;
+  const floorCount=Math.max(2,Math.min(desiredFloors,Math.floor((o.h-.9)/2.0)+1));
+  const floorSpacing=floorCount>1?(o.h-2.7)/(floorCount-1):0;
   for(let floor=0;floor<floorCount;floor++){
-   const fy=gy+1.45+floor*2.05;
+   const fy=gy+1.35+floor*floorSpacing;
    drawRot(o.x,fy-.92,o.z,o.w+.12,.13,depth+.12,style.trim,vp,houseRot);
    for(let col=0;col<windowColumns;col++){
     const offset=(col-(windowColumns-1)/2)*(o.w*.78/windowColumns),p=sideOffset(offset),frame=frontOffset(p,.075),glass=frontOffset(p,.14),mullion=frontOffset(p,.18);
@@ -1799,8 +1826,8 @@ if(o.variant===4){
   for(const side of [-1,1]){
    for(let floor=0;floor<floorCount;floor++)for(let col=0;col<2;col++){
     const p=housePoint(side*(o.w*.5+.075),(col-.5)*depth*.42);
-    drawRot(p[0],gy+1.55+floor*2.05,p[1],.09,.92,.72,style.glass,vp,houseRot);
-    drawRot(p[0],gy+1.55+floor*2.05,p[1],.12,.055,.74,style.trim,vp,houseRot);
+    drawRot(p[0],fy,p[1],.09,.92,.72,style.glass,vp,houseRot);
+    drawRot(p[0],fy,p[1],.12,.055,.74,style.trim,vp,houseRot);
    }
   }
  }else if(o.variant===8){
@@ -1861,10 +1888,38 @@ else if(o.variant===12){
 }else if(o.type==='busStop'){
  if(dist2>112*112)continue;const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],roof=pt(0,0);drawRot(roof[0],gy+2.25,roof[1],3.05,.18,1.45,[.17,.25,.28],vp,a);for(const side of [-1,1]){const p=pt(side*1.35,0);drawRot(p[0],gy+1.10,p[1],.10,2.20,.10,[.68,.72,.68],vp,a)}const back=pt(0,.65);drawRot(back[0],gy+1.15,back[1],2.65,1.85,.07,[.12,.30,.34],vp,a);const seat=pt(0,-.2);drawRot(seat[0],gy+.67,seat[1],1.85,.13,.48,[.43,.27,.14],vp,a);const post=pt(1.82,-.18);drawRot(post[0],gy+1.38,post[1],.10,2.75,.10,[.20,.24,.25],vp,a);drawRot(post[0],gy+2.72,post[1],.78,.72,.12,[.90,.79,.43],vp,a);
 }else if(o.type==='streetlight'){
- if(dist2>132*132)continue;drawRot(o.x,gy+3.45,o.z,.14,6.9,.14,[.20,.23,.23],vp,0);drawRot(o.x+.70,gy+6.65,o.z,.95,.14,.18,[.22,.25,.25],vp,0);drawSphere(o.x+1.08,gy+6.60,o.z,.25,.14,.28,[.92,.83,.50],vp);
+ if(dist2>132*132)continue;
+ const a=o.rotation||0,point=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],arm=point(.78,0),lamp=point(1.42,0);
+ drawRot(o.x,gy+3.45,o.z,.14,6.9,.14,[.20,.23,.23],vp,a);
+ drawRot(arm[0],gy+6.65,arm[1],1.30,.14,.18,[.22,.25,.25],vp,a);
+ drawSphere(lamp[0],gy+6.60,lamp[1],.25,.14,.28,[.92,.83,.50],vp);
 }else if(o.type==='bus'){
  if(dist2>138*138)continue;
- const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],box=(lx,y,lz,sx,sy,sz,color)=>{const p=pt(lx,lz);drawRot(p[0],gy+y,p[1],sx,sy,sz,color,vp,a)};box(0,.93,0,2.82,1.52,7.45,[.84,.77,.57]);box(0,1.84,.10,2.70,.30,7.22,[.18,.25,.27]);box(0,1.02,-3.77,2.30,.78,.09,[.08,.25,.30]);box(0,1.01,3.77,2.28,.72,.09,[.08,.22,.27]);for(const side of [-1,1])for(let n=0;n<5;n++)box(side*1.425,1.68,-2.62+n*1.28,.07,.68,.94,[.10,.33,.39]);for(const side of [-1,1])for(const z of [-2.45,2.45]){const p=pt(side*1.37,z);drawSphere(p[0],gy+.48,p[1],.34,.48,.34,[.055,.065,.07],vp);drawSphere(p[0],gy+.48,p[1],.17,.20,.17,[.48,.50,.48],vp)}box(0,2.12,-.20,2.18,.10,6.95,[.78,.18,.11]);
+ const a=o.rotation||0,pt=(lx,lz)=>[o.x+Math.cos(a)*lx+Math.sin(a)*lz,o.z-Math.sin(a)*lx+Math.cos(a)*lz],box=(lx,y,lz,sx,sy,sz,color)=>{const p=pt(lx,lz);drawRot(p[0],gy+y,p[1],sx,sy,sz,color,vp,a)};
+ box(0,.93,0,2.82,1.52,7.45,[.84,.77,.57]);
+ box(0,1.84,.10,2.70,.30,7.22,[.18,.25,.27]);
+ box(0,1.04,-3.80,2.30,.09,.10,[.20,.25,.27]);
+ box(0,1.27,-3.84,2.22,.84,.09,[.055,.19,.25]);
+ box(0,1.25,3.84,2.12,.72,.09,[.075,.24,.29]);
+ box(0,1.13,-3.91,1.08,.12,.07,[.90,.82,.59]);
+ box(0,1.86,-3.92,1.12,.20,.07,[.065,.10,.12]);
+ box(0,1.86,3.91,.92,.16,.06,[.065,.10,.12]);
+ box(0,1.04,3.90,1.05,.10,.07,[.20,.23,.22]);
+ for(const side of [-1,1]){
+  for(let n=0;n<5;n++)box(side*1.425,1.34,-2.62+n*1.28,.07,.70,.94,[.10,.33,.39]);
+  box(side*1.45,1.06,-3.18,.18,.22,.20,[.25,.28,.28]);
+  box(side*1.54,1.12,-3.10,.25,.10,.13,[.14,.18,.19]);
+  for(const z of [-2.45,2.45]){
+   const wheel=pt(side*1.39,z),hub=pt(side*1.50,z);
+   drawWeaponCylinder(wheel[0],gy+.48,wheel[1],.72,.24,[.045,.055,.06],vp,a+Math.PI/2);
+   drawWeaponCylinder(hub[0],gy+.48,hub[1],.37,.08,[.50,.53,.52],vp,a+Math.PI/2);
+   drawSphere(hub[0],gy+.48,hub[1],.12,.12,.12,[.12,.15,.16],vp);
+  }
+  for(const z of [-3.88,3.90])box(side*.93,.83,z,.28,.24,.08,z<0?[.97,.83,.50]:[.78,.08,.05]);
+ }
+ box(0,2.13,-.20,2.18,.10,6.95,[.78,.18,.11]);
+ box(0,.32,0,1.95,.10,6.85,[.34,.31,.25]);
+
 }else if(o.type==='car'){
  const carYaw=o.rotation||0,style=(o.style||0)%3;
  const point=(localX,localZ)=>[o.x+Math.cos(carYaw)*localX+Math.sin(carYaw)*localZ,o.z-Math.sin(carYaw)*localX+Math.cos(carYaw)*localZ];
@@ -1887,6 +1942,15 @@ else if(o.variant===12){
   box(0,.92,1.43,1.78,.10,1.25,[.13,.16,.17]);
   for(const side of [-1,1])box(side*.91,1.12,1.42,.12,.42,1.45,paint);
   box(0,1.11,2.02,1.78,.40,.12,paint);
+  box(0,.98,1.42,1.68,.08,1.15,[.09,.12,.12]);
+  box(0,1.10,.77,1.72,.44,.12,paint);
+  for(const side of [-1,1]){
+   box(side*.91,1.18,1.43,.14,.52,1.48,paint);
+   box(side*.91,1.46,1.43,.16,.07,1.34,[.78,.78,.70]);
+  }
+  box(0,1.13,2.12,1.86,.45,.14,paint);
+  box(-.38,1.17,1.36,.56,.36,.62,[.39,.29,.19]);
+  box(.34,1.20,1.48,.48,.40,.48,[.34,.31,.25]);
  }else{
   box(0,cabinY,-.10,1.78,.68,2.26,dark);
   box(0,1.54,-.10,1.68,.12,2.12,paint);
@@ -1910,6 +1974,9 @@ else if(o.variant===12){
  }
  box(0,.62,-2.285,.92,.25,.055,[.055,.075,.083]);
  box(0,.67,-2.32,.50,.07,.035,chrome);
+ box(0,.59,-2.385,1.05,.31,.035,dark);
+ for(let n=0;n<4;n++)box(-.34+n*.225,.59,-2.410,.045,.22,.018,chrome);
+ if(style===2){box(0,.34,2.33,1.86,.13,.12,chrome);box(0,.94,-1.80,1.20,.07,.10,[.74,.72,.64])}
  for(const side of [-1,1]){
   box(side*.78,.78,-2.30,.34,.22,.075,[.94,.84,.59]);
   box(side*.81,.70,2.29,.29,.17,.075,[.70,.055,.035]);
