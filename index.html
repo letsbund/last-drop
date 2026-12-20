@@ -426,15 +426,26 @@ function drawRoadNetwork(vp){
  drawRoadMesh(roadMarkingMesh,[.72,.67,.49],vp);
 }
 
-const groundRingPB=gl.createBuffer(),groundRingNB=gl.createBuffer();
+let lakeRingGeometry=null,zoneRingGeometry=null;
 function drawGroundRing(vp,cx,cz,rx,rz,width,lift,color,segments=48){
- const positions=[],normals=[],innerX=Math.max(.1,rx-width),innerZ=Math.max(.1,rz-width);
- const point=(a,outer)=>{const x=cx+Math.cos(a)*(outer?rx:innerX),z=cz+Math.sin(a)*(outer?rz:innerZ);return [x,terrainY(x,z)+lift,z]};
- const push=p=>{positions.push(p[0],p[1],p[2]);normals.push(0,1,0)};
- for(let i=0;i<segments;i++){const a0=i*Math.PI*2/segments,a1=(i+1)*Math.PI*2/segments,i0=point(a0,false),o0=point(a0,true),i1=point(a1,false),o1=point(a1,true);for(const p of [i0,o0,o1,i0,o1,i1])push(p)}
- gl.bindBuffer(gl.ARRAY_BUFFER,groundRingPB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
- gl.bindBuffer(gl.ARRAY_BUFFER,groundRingNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='ring';
- const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,0);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,positions.length/3);
+ const isLake=Math.abs(cx-28)<.001&&Math.abs(cz+37)<.001;
+ const ringRadius=isLake?rx:Math.round(rx*4)/4;
+ const key=isLake?'lake:'+segments:[cx,cz,ringRadius,rz,width,lift,segments].join(':');
+ let geometry=isLake?lakeRingGeometry:zoneRingGeometry;
+ if(!geometry)geometry={key:null,position:gl.createBuffer(),normal:gl.createBuffer(),count:0};
+ if(geometry.key!==key){
+  const positions=[],normals=[],innerX=Math.max(.1,ringRadius-width),innerZ=Math.max(.1,rz-width);
+  const point=(angle,outer)=>{const x=cx+Math.cos(angle)*(outer?ringRadius:innerX),z=cz+Math.sin(angle)*(outer?rz:innerZ);return [x,terrainY(x,z)+lift,z]};
+  const push=p=>{positions.push(p[0],p[1],p[2]);normals.push(0,1,0)};
+  for(let i=0;i<segments;i++){const a0=i*Math.PI*2/segments,a1=(i+1)*Math.PI*2/segments,i0=point(a0,false),o0=point(a0,true),i1=point(a1,false),o1=point(a1,true);for(const p of [i0,o0,o1,i0,o1,i1])push(p)}
+  gl.bindBuffer(gl.ARRAY_BUFFER,geometry.position);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),isLake?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,geometry.normal);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),isLake?gl.STATIC_DRAW:gl.DYNAMIC_DRAW);
+  geometry.key=key;geometry.count=positions.length/3;
+  if(isLake)lakeRingGeometry=geometry;else zoneRingGeometry=geometry;
+ }
+ gl.bindBuffer(gl.ARRAY_BUFFER,geometry.position);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,geometry.normal);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='ring';
+ const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,0);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,geometry.count);
  gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube';
 }
 function model(x,y,z,sx,sy,sz){const m=MODEL_MATRIX_SCRATCH;m[0]=sx;m[1]=0;m[2]=0;m[3]=0;m[4]=0;m[5]=sy;m[6]=0;m[7]=0;m[8]=0;m[9]=0;m[10]=sz;m[11]=0;m[12]=x;m[13]=y;m[14]=z;m[15]=1;return m}
@@ -558,7 +569,7 @@ const DECORATIVE_BOULDERS=Array.from({length:24},(_,i)=>{
 });
 let buildRotation=0;
 let gameMode='battle';
-let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false,playerShotPulse=0,zoneX=0,zoneZ=0,lastMinimapDraw=0,lastHudUpdate=0;
+let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false,playerShotPulse=0,zoneX=0,zoneZ=0,lastMinimapDraw=0,lastHudUpdate=0,lastInteractHintUpdate=0;
 const weaponDefs=[
  {id:'rifle',name:'STURMGEWEHR',short:'AR',class:'rifle',autoFire:true,damage:30,rate:.105,mag:30,reserve:120,reloadTime:1.55,rarity:'common',ammoType:'medium'},
  {id:'pump',name:'PUMPGUN',short:'PUMP',class:'shotgun',damage:17,pellets:10,spread:.085,rate:.88,mag:5,reserve:25,reloadTime:2.05,rarity:'rare',ammoType:'shells'},
@@ -1673,7 +1684,7 @@ for(let b of bots){
  if(!b.alive)continue;
  updateCombatBot(b,dt);
 }
-if(gameMode==='battle'&&elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const zoneDistance=Math.hypot(px-zoneX,pz-zoneZ),outside=zoneDistance>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-zoneDistance<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(gameMode==='battle'&&bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(gameMode==='training'||elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');if(now-lastHudUpdate>100){hud();lastHudUpdate=now}}updateInteractHint();try{render();if(now-lastMinimapDraw>80){drawMinimap();lastMinimapDraw=now}}catch(err){started=false;keys={};const box=document.getElementById('renderError');if(box){box.style.display='block';box.textContent='3D-FEHLER: '+(err?.message||String(err))+' — Bitte Screenshot senden.'}console.error('LAST DROP render failure',err)}if(document.getElementById('renderError').style.display==='none')requestAnimationFrame(tick)}
+if(gameMode==='battle'&&elapsed>20&&zoneR>13){zoneR-=dt*.42;if(!zoneHasStarted){zoneHasStarted=true;SFX.zoneStart();toast('ZONE SCHRUMPFT — BEWEG DICH!')}const zoneDistance=Math.hypot(px-zoneX,pz-zoneZ),outside=zoneDistance>zoneR;document.getElementById('zone').textContent=outside?'⚠ AUSSERHALB DER ZONE':'ZONE SCHRUMPFT';if(outside!==outsideZone){outsideZone=outside;zoneDamageTimer=0;if(outside){SFX.zoneExit();toast('AUSSERHALB DER ZONE! ZURÜCK!')}else{SFX.zoneEnter();toast('WIEDER IN DER SICHEREN ZONE')}}if(outside){zoneDamageTimer-=dt;if(zoneDamageTimer<=0){let dmg=5.75,absorbed=Math.min(shield,dmg);shield-=absorbed;hp=Math.max(0,hp-(dmg-absorbed));SFX.zoneDamage();hud();zoneDamageTimer=1.15;if(hp<=0)finish(false)}}else{zoneDamageTimer=0;zoneWarningTimer-=dt;if(zoneR-zoneDistance<8&&zoneWarningTimer<=0){SFX.zoneWarning();zoneWarningTimer=7.5}}}else if(!zoneHasStarted){document.getElementById('zone').textContent='ZONE: SAFE'}if(gameMode==='battle'&&bots.every(b=>!b.alive))finish(true);document.getElementById('time').textContent=new Date(elapsed*1000).toISOString().slice(14,19);document.getElementById('zone').textContent=outsideZone?'⚠ AUSSERHALB DER ZONE':(gameMode==='training'||elapsed<20?'ZONE: SAFE':'ZONE SCHRUMPFT');if(now-lastHudUpdate>100){hud();lastHudUpdate=now}}if(now-lastInteractHintUpdate>100){updateInteractHint();lastInteractHintUpdate=now}try{render();if(now-lastMinimapDraw>140){drawMinimap();lastMinimapDraw=now}}catch(err){started=false;keys={};const box=document.getElementById('renderError');if(box){box.style.display='block';box.textContent='3D-FEHLER: '+(err?.message||String(err))+' — Bitte Screenshot senden.'}console.error('LAST DROP render failure',err)}if(document.getElementById('renderError').style.display==='none')requestAnimationFrame(tick)}
 
 function authStatus(message,error=false){const e=document.getElementById('authStatus');if(e){e.textContent=message;e.style.color=error?'#ff9b9b':'#b9c9ce'}}
 function setAuthMode(mode){authMode=mode==='signup'?'signup':'signin';document.getElementById('authTabLogin').classList.toggle('active',authMode==='signin');document.getElementById('authTabSignup').classList.toggle('active',authMode==='signup');document.getElementById('authNameField').style.display=authMode==='signup'?'flex':'none';document.getElementById('authPassword').autocomplete=authMode==='signup'?'new-password':'current-password';document.getElementById('authSubmit').textContent=authMode==='signup'?'ACCOUNT ERSTELLEN':'ANMELDEN';document.getElementById('authForgot').style.display=authMode==='signin'?'inline-flex':'none';authStatus(authClient?'Bitte E-Mail und Passwort eingeben.':'Das Account-Backend ist noch nicht verbunden.')}
