@@ -511,7 +511,7 @@ function terrainRawY(x,z){
  return broad+ridge+westHill+eastHill+southLowland+basin+northRidge+eastRidge+southwestShoulder+southValley;
 }
 function terrainY(x,z){let y=terrainRawY(x,z);if(z>-118&&z<118){const ax=Math.abs(x),t=Math.max(0,Math.min(1,(ax-4.2)/3.2)),blend=t*t*(3-2*t);y=y*(1-blend)+terrainRawY(0,z)*blend;}return y}
-const BOULDER_LAYOUT=[[-104,-100],[112,112],[112,-112],[-112,112],[88,4],[-8,76],[-92,8],[8,-96],[-56,-52],[60,72],[68,-64],[-52,112],[-112,-44],[-52,-112],[-60,48],[28,112],[112,-40],[112,48],[56,-112],[-112,48],[-88,80],[68,112],[-28,-84],[68,40]];
+const BOULDER_LAYOUT=[[56,-52],[112,112],[112,-112],[-112,112],[88,4],[-8,76],[-92,8],[8,-96],[-56,-52],[60,72],[68,-64],[-52,112],[-112,-44],[-52,-112],[-60,48],[28,112],[112,-40],[112,48],[56,-112],[-112,48],[-88,80],[68,112],[-28,-84],[68,40]];
 function reservedSpot(x,z,pad=0){
  if(Math.hypot(x,z)<14+pad)return true;
  if(Math.abs(x)<5.4+pad&&z<5&&z>-118)return true;
@@ -521,7 +521,7 @@ function reservedSpot(x,z,pad=0){
  return nearNewRoad(x,z,pad+1.15);
 }
 let objects=[];
-function overlapsPlaced(x,z,r){return objects.some(o=>{const rr=o.type==='house'?Math.hypot(o.w*.58,(o.depth||4)*.58):o.type==='tree'?1.65*(o.scale||1):o.type==='rock'?o.s*1.35:o.type==='crate'?.9:o.type==='wall'?1.82:o.type==='car'||o.type==='bus'?Math.hypot((o.w||2.55)*.5,(o.depth||4.8)*.5):o.type==='bench'?1.5:o.type==='busStop'?1.9:o.type==='streetlight'?.5:o.type==='shrub'?1.2:o.type==='tuft'?.45:1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
+function overlapsPlaced(x,z,r){return objects.some(o=>{if(o.type==='shrub'||o.type==='tuft')return false;const rr=o.type==='house'?Math.hypot(o.w*.58,(o.depth||4)*.58):o.type==='tree'?1.65*(o.scale||1):o.type==='rock'?o.s*1.35:o.type==='crate'?.9:o.type==='wall'?1.82:o.type==='car'||o.type==='bus'?Math.hypot((o.w||2.55)*.5,(o.depth||4.8)*.5):o.type==='bench'?1.5:o.type==='busStop'?1.9:o.type==='streetlight'?.5:o.type==='shrub'?1.2:o.type==='tuft'?.45:1;return Math.hypot(x-o.x,z-o.z)<r+rr+1.0})}
 function placeBatch(count,make,radius,range=80,pad=1){let made=0,tries=0;while(made<count&&tries<count*180){tries++;const x=seeded(-range,range),z=seeded(-range,range);if(reservedSpot(x,z,pad)||overlapsPlaced(x,z,radius))continue;objects.push(make(x,z));made++}return made}
 // Landmark buildings give each district a recognizable silhouette.
 const landmarkHouses=[
@@ -591,6 +591,7 @@ function addFixedProp(o){
  objects.push(o);return true;
 }
 for(const [x,z] of [[-60,-79],[60,-79],[-45,65],[45,65]])addFixedProp({type:'bus',x,z,w:2.9,h:2.35,depth:7.6,rotation:Math.PI/2,paint:0});
+for(const [x,z,rotation] of [[-84,20,0],[-48,-64,Math.PI/2],[48,48,Math.PI/2]])addFixedProp({type:'bus',x,z,w:2.9,h:2.35,depth:7.6,rotation,paint:0});
 for(const [x,z,rotation] of [[-60,-65,0],[60,-65,0],[-60,-3,0]])addFixedProp({type:'busStop',x,z,rotation,w:3.05,depth:1.45,h:2.8});
 for(const [x,z,rotation] of [[-30,-78,0],[30,-78,0],[84,-16,0],[-30,64,0],[30,64,0]])addFixedProp({type:'bench',x,z,rotation,w:2,depth:.58,h:1.2});
 for(const [x,z] of [[-96,-62],[-70,-62],[70,-62],[-96,0],[-42,0],[42,0],[70,0],[-96,70],[-42,70],[70,70]])addFixedProp({type:'streetlight',x,z,rotation:0,w:.2,depth:.2,h:6.9});
@@ -1970,7 +1971,7 @@ else if(o.variant===12){
   const wheel=point(side*1.04,axle),hub=point(side*1.17,axle);
   drawWeaponCylinder(wheel[0],gy+.34,wheel[1],.70,.22,dark,vp,carYaw+Math.PI/2);
   drawWeaponCylinder(hub[0],gy+.34,hub[1],.36,.075,chrome,vp,carYaw+Math.PI/2);
-  sphere(hub[0],.34,hub[1],.055,.10,.10,[.18,.24,.27]);
+  drawSphere(hub[0],gy+.34,hub[1],.055,.10,.10,[.18,.24,.27],vp);
  }
  box(0,.62,-2.285,.92,.25,.055,[.055,.075,.083]);
  box(0,.67,-2.32,.50,.07,.035,chrome);
