@@ -225,7 +225,36 @@ const canvas=document.getElementById('c'),gl=canvas.getContext('webgl',{antialia
 const overlay=document.getElementById('overlay');
 if(!gl){overlay.innerHTML='<div class="card"><h1>WEBGL NICHT VERFÜGBAR</h1><p>Bitte einen aktuellen Browser mit aktivierter Hardwarebeschleunigung verwenden.</p></div>';return}
 const vs=`attribute vec3 p; attribute vec3 n; uniform mat4 mvp; uniform mat4 model; varying float light; varying vec3 worldPos; varying vec3 worldNormal; void main(){vec4 w=model*vec4(p,1.);worldPos=w.xyz;gl_Position=mvp*vec4(p,1.);vec3 normal=normalize(mat3(model)*n);worldNormal=normal;float sun=max(dot(normal,normalize(vec3(-.45,.82,.34))),0.);light=.48+.52*sun;}`;
-const fs=`precision mediump float; uniform vec3 color; uniform float terrainMode; varying float light; varying vec3 worldPos; varying vec3 worldNormal; float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);} float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);} void main(){float n=noise(worldPos.xz*3.1)*.12+noise(worldPos.xz*13.0)*.045;float grass=step(.72,worldNormal.y);float grain=mix(1.0+n,1.0+n*.28,grass);float haze=smoothstep(58.,132.,length(worldPos.xz));float skyFill=.10*max(worldNormal.y,0.);vec3 surface=color;if(terrainMode>.5){float biome=noise(worldPos.xz*.045);float detail=noise(worldPos.xz*.34);float slope=1.0-clamp(worldNormal.y,0.0,1.0);vec3 meadow=mix(vec3(.17,.33,.17),vec3(.32,.49,.22),detail);meadow=mix(meadow,vec3(.12,.25,.14),smoothstep(.55,.80,biome)*.30);meadow=mix(meadow,vec3(.43,.41,.34),smoothstep(.28,.64,slope)*.78);float dry=noise(worldPos.xz*.075+vec2(8.0,4.0));meadow=mix(meadow,vec3(.46,.40,.28),smoothstep(.65,.86,dry)*.22);float lakeDist=length(vec2((worldPos.x-28.0)/13.0,(worldPos.z+37.0)/10.7));float beach=1.0-smoothstep(1.01,1.23,lakeDist);meadow=mix(meadow,vec3(.58,.50,.33),beach*.92);surface=meadow;}vec3 c=surface*grain*(light+skyFill);c=mix(c,vec3(.66,.79,.84),haze*.62);c=c/(c+vec3(.22));c=pow(max(c,vec3(0.)),vec3(.92));gl_FragColor=vec4(c,1.);}`;
+const fs=`precision mediump float;
+uniform vec3 color;
+uniform float terrainMode;
+varying float light;
+varying vec3 worldPos;
+varying vec3 worldNormal;
+void main(){
+ float skyFill=.10*max(worldNormal.y,0.0);
+ vec3 surface=color;
+ float grain=1.0;
+ if(terrainMode>.5){
+  float detail=.5+.5*sin(worldPos.x*.075+worldPos.z*.057)*cos(worldPos.z*.061-worldPos.x*.043);
+  float biome=.5+.5*sin(worldPos.x*.024-worldPos.z*.019);
+  float slope=1.0-clamp(worldNormal.y,0.0,1.0);
+  vec3 meadow=mix(vec3(.17,.33,.17),vec3(.32,.49,.22),detail);
+  meadow=mix(meadow,vec3(.12,.25,.14),smoothstep(.55,.80,biome)*.30);
+  meadow=mix(meadow,vec3(.43,.41,.34),smoothstep(.28,.64,slope)*.78);
+  float lakeDist=length(vec2((worldPos.x-28.0)/13.0,(worldPos.z+37.0)/10.7));
+  float beach=1.0-smoothstep(1.01,1.23,lakeDist);
+  meadow=mix(meadow,vec3(.58,.50,.33),beach*.92);
+  surface=meadow;
+  grain=1.0+(detail-.5)*.045;
+ }
+ float haze=smoothstep(58.0,132.0,length(worldPos.xz));
+ vec3 c=surface*grain*(light+skyFill);
+ c=mix(c,vec3(.66,.79,.84),haze*.62);
+ c=c/(c+vec3(.22));
+ c=pow(max(c,vec3(0.0)),vec3(.92));
+ gl_FragColor=vec4(c,1.0);
+}`;
 function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(s)||'Unbekannter Shaderfehler';overlay.innerHTML='<div class="card"><h1>3D-RENDERER <span>FEHLER</span></h1><p>'+msg.replace(/[&<>]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]))+'</p></div>';throw new Error('Shader compile: '+msg)}return s}
 let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS)){const msg=gl.getProgramInfoLog(prog)||'Programm-Link fehlgeschlagen';overlay.innerHTML='<div class="card"><h1>3D-RENDERER <span>FEHLER</span></h1><p>'+msg+'</p></div>';throw new Error(msg)}gl.useProgram(prog);
 
@@ -326,13 +355,18 @@ let nl=gl.getAttribLocation(prog,'n');gl.enableVertexAttribArray(nl);gl.vertexAt
 const sphereVerts=[],sphereNorms=[],sphereLat=10,sphereLon=14;
 for(let iy=0;iy<sphereLat;iy++){const a0=Math.PI*iy/sphereLat,a1=Math.PI*(iy+1)/sphereLat;for(let ix=0;ix<sphereLon;ix++){const b0=2*Math.PI*ix/sphereLon,b1=2*Math.PI*(ix+1)/sphereLon;const p=(a,b)=>[Math.sin(a)*Math.cos(b),Math.cos(a),Math.sin(a)*Math.sin(b)];for(const v of [p(a0,b0),p(a1,b0),p(a1,b1),p(a0,b0),p(a1,b1),p(a0,b1)]){sphereVerts.push(...v);sphereNorms.push(...v)}}}
 const spherePB=gl.createBuffer(),sphereNB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sphereVerts),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(sphereNorms),gl.STATIC_DRAW);const sphereCount=sphereVerts.length/3;
-const terrainPos=[],terrainNor=[],TERRAIN_SEG=192,TERRAIN_SIZE=240,TERRAIN_ORIGIN=-120;
+let boundGeometry='cube';
+function bindCubeGeometry(){if(boundGeometry==='cube')return;gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube'}
+function bindSphereGeometry(){if(boundGeometry==='sphere')return;gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='sphere'}
+const terrainPos=[],terrainNor=[],TERRAIN_SEG=128,TERRAIN_SIZE=240,TERRAIN_ORIGIN=-120;
 for(let iz=0;iz<TERRAIN_SEG;iz++)for(let ix=0;ix<TERRAIN_SEG;ix++){const x0=TERRAIN_ORIGIN+TERRAIN_SIZE*ix/TERRAIN_SEG,x1=TERRAIN_ORIGIN+TERRAIN_SIZE*(ix+1)/TERRAIN_SEG,z0=TERRAIN_ORIGIN+TERRAIN_SIZE*iz/TERRAIN_SEG,z1=TERRAIN_ORIGIN+TERRAIN_SIZE*(iz+1)/TERRAIN_SEG;for(const [x,z] of [[x0,z0],[x1,z0],[x1,z1],[x0,z0],[x1,z1],[x0,z1]]){const y=terrainY(x,z),dx=(terrainY(x+.18,z)-terrainY(x-.18,z))/.36,dz=(terrainY(x,z+.18)-terrainY(x,z-.18))/.36;terrainPos.push(x,y,z);terrainNor.push(...norm([-dx,1,-dz]))}}
 const terrainPB=gl.createBuffer(),terrainNB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainPos),gl.STATIC_DRAW);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(terrainNor),gl.STATIC_DRAW);const terrainCount=terrainPos.length/3;
-function drawTerrain(vp){gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,1);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,[.29,.52,.25]);gl.drawArrays(gl.TRIANGLES,0,terrainCount);gl.uniform1f(uTerrain,0);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0)}
+function drawTerrain(vp){gl.bindBuffer(gl.ARRAY_BUFFER,terrainPB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,terrainNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='terrain';const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,1);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,[.29,.52,.25]);gl.drawArrays(gl.TRIANGLES,0,terrainCount);gl.uniform1f(uTerrain,0);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube'}
 
 const um=gl.getUniformLocation(prog,'mvp'),uModel=gl.getUniformLocation(prog,'model'),uc=gl.getUniformLocation(prog,'color'),uTerrain=gl.getUniformLocation(prog,'terrainMode');
+const MODEL_MATRIX_SCRATCH=new Float32Array(16),DRAW_MVP_SCRATCH=new Float32Array(16);
 function matMul(a,b){let o=new Float32Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
+function matMulInto(o,a,b){for(let r=0;r<4;r++)for(let c=0;c<4;c++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o}
 function perspective(f,a,n,fz){let t=1/Math.tan(f/2);return new Float32Array([t/a,0,0,0,0,t,0,0,0,0,(fz+n)/(n-fz),-1,0,0,2*fz*n/(n-fz),0])}
 function look(eye,center){let z=norm([eye[0]-center[0],eye[1]-center[1],eye[2]-center[2]]),x=norm(cross([0,1,0],z)),y=cross(z,x);return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1])}
 function norm(v){let l=Math.hypot(...v)||1;return v.map(x=>x/l)}function cross(a,b){return [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]}function dot(a,b){return a.reduce((s,v,i)=>s+v*b[i],0)}
@@ -379,12 +413,12 @@ function buildRoadMesh(paths,kind){
 }
 function drawRoadMesh(mesh,color,vp){
  gl.bindBuffer(gl.ARRAY_BUFFER,mesh.position);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
- gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normal);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,mesh.normal);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='road';
  const identity=model(0,0,0,1,1,1);
- gl.uniformMatrix4fv(uModel,false,identity);gl.uniformMatrix4fv(um,false,matMul(vp,identity));gl.uniform3fv(uc,color);
+ gl.uniformMatrix4fv(uModel,false,identity);matMulInto(DRAW_MVP_SCRATCH,vp,identity);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);
  gl.drawArrays(gl.TRIANGLES,0,mesh.count);
  gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
- gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);boundGeometry='cube';
 }
 function drawRoadNetwork(vp){
  drawRoadMesh(roadShoulderMesh,[.32,.34,.30],vp);
@@ -399,16 +433,16 @@ function drawGroundRing(vp,cx,cz,rx,rz,width,lift,color,segments=48){
  const push=p=>{positions.push(p[0],p[1],p[2]);normals.push(0,1,0)};
  for(let i=0;i<segments;i++){const a0=i*Math.PI*2/segments,a1=(i+1)*Math.PI*2/segments,i0=point(a0,false),o0=point(a0,true),i1=point(a1,false),o1=point(a1,true);for(const p of [i0,o0,o1,i0,o1,i1])push(p)}
  gl.bindBuffer(gl.ARRAY_BUFFER,groundRingPB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(positions),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
- gl.bindBuffer(gl.ARRAY_BUFFER,groundRingNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
- const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,0);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,positions.length/3);
- gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,groundRingNB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(normals),gl.DYNAMIC_DRAW);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='ring';
+ const m=model(0,0,0,1,1,1);gl.uniform1f(uTerrain,0);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,positions.length/3);
+ gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube';
 }
-function model(x,y,z,sx,sy,sz){return new Float32Array([sx,0,0,0,0,sy,0,0,0,0,sz,0,x,y,z,1])}
-function modelRot(x,y,z,sx,sy,sz,a){let c=Math.cos(a),s=Math.sin(a);return new Float32Array([c*sx,0,-s*sx,0,0,sy,0,0,s*sz,0,c*sz,0,x,y,z,1])}
-function drawRot(x,y,z,sx,sy,sz,color,vp,a){let m=modelRot(x,y,z,sx,sy,sz,a);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
-function drawRoofPanel(x,y,z,sx,sy,sz,color,vp,yaw,tilt){const cy=Math.cos(yaw),sw=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt);const m=new Float32Array([cy*ct*sx,st*sx,-sw*ct*sx,0,-cy*st*sy,ct*sy,sw*st*sy,0,sw*sz,0,cy*sz,0,x,y,z,1]);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
-function draw(x,y,z,sx,sy,sz,color,vp){let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
-function drawSphere(x,y,z,sx,sy,sz,color,vp){gl.bindBuffer(gl.ARRAY_BUFFER,spherePB);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,sphereNB);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,sphereCount);gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0)}
+function model(x,y,z,sx,sy,sz){const m=MODEL_MATRIX_SCRATCH;m[0]=sx;m[1]=0;m[2]=0;m[3]=0;m[4]=0;m[5]=sy;m[6]=0;m[7]=0;m[8]=0;m[9]=0;m[10]=sz;m[11]=0;m[12]=x;m[13]=y;m[14]=z;m[15]=1;return m}
+function modelRot(x,y,z,sx,sy,sz,a){let c=Math.cos(a),s=Math.sin(a),m=MODEL_MATRIX_SCRATCH;m[0]=c*sx;m[1]=0;m[2]=-s*sx;m[3]=0;m[4]=0;m[5]=sy;m[6]=0;m[7]=0;m[8]=s*sz;m[9]=0;m[10]=c*sz;m[11]=0;m[12]=x;m[13]=y;m[14]=z;m[15]=1;return m}
+function drawRot(x,y,z,sx,sy,sz,color,vp,a){bindCubeGeometry();let m=modelRot(x,y,z,sx,sy,sz,a);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
+function drawRoofPanel(x,y,z,sx,sy,sz,color,vp,yaw,tilt){bindCubeGeometry();const cy=Math.cos(yaw),sw=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),m=MODEL_MATRIX_SCRATCH;m.set([cy*ct*sx,st*sx,-sw*ct*sx,0,-cy*st*sy,ct*sy,sw*st*sy,0,sw*sz,0,cy*sz,0,x,y,z,1]);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
+function draw(x,y,z,sx,sy,sz,color,vp){bindCubeGeometry();let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,36)}
+function drawSphere(x,y,z,sx,sy,sz,color,vp){bindSphereGeometry();let m=model(x,y,z,sx,sy,sz);gl.uniformMatrix4fv(uModel,false,m);matMulInto(DRAW_MVP_SCRATCH,vp,m);gl.uniformMatrix4fv(um,false,DRAW_MVP_SCRATCH);gl.uniform3fv(uc,color);gl.drawArrays(gl.TRIANGLES,0,sphereCount)}
 const rand=(a,b)=>a+Math.random()*(b-a);
 let layoutSeed=0x51A7D09;function mapRand(){layoutSeed=(layoutSeed*1664525+1013904223)>>>0;return layoutSeed/4294967296}const seeded=(a,b)=>a+mapRand()*(b-a);
 const ROAD_PATHS=[
@@ -488,6 +522,40 @@ const roadMarkingMesh=buildRoadMesh(ROAD_PATHS,'markings');
 let bots=[],initialBots=[];
 let authClient=null,currentUser=null,currentProfile=null,authMode='signin',matchResultSaved=false;
 const initialObjects=objects.map(o=>({...o}));
+const OBJECT_GRID_CELL=14;
+const EMPTY_OBJECT_LIST=[];
+let objectSpatialGrid=new Map();
+function objectListAt(x,z){
+ return objectSpatialGrid.get(Math.floor(x/OBJECT_GRID_CELL)+','+Math.floor(z/OBJECT_GRID_CELL))||EMPTY_OBJECT_LIST;
+}
+function rebuildObjectSpatialGrid(){
+ const next=new Map();
+ for(const o of objects){
+  const angle=o.rotation||0,c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  let hx=1.0,hz=1.0;
+  if(o.type==='house'||o.type==='car'){
+   const w=o.w||(o.type==='car'?2.55:6.8),depth=o.depth||(o.type==='car'?4.8:6.8);
+   hx=c*w*.5+s*depth*.5+.85; hz=s*w*.5+c*depth*.5+.85;
+  }else if(o.type==='tree'){hx=hz=2.55*(o.scale||1)+.25}
+  else if(o.type==='rock'){hx=hz=1.45*(o.s||.7)+.75}
+  else if(o.type==='crate'){hx=hz=1.30}
+  else if(o.type==='wall'){hx=c*1.75+s*.175+.75;hz=s*1.75+c*.175+.75}
+  o._baseY=terrainY(o.x,o.z);
+  const minX=Math.floor((o.x-hx)/OBJECT_GRID_CELL),maxX=Math.floor((o.x+hx)/OBJECT_GRID_CELL);
+  const minZ=Math.floor((o.z-hz)/OBJECT_GRID_CELL),maxZ=Math.floor((o.z+hz)/OBJECT_GRID_CELL);
+  for(let gx=minX;gx<=maxX;gx++)for(let gz=minZ;gz<=maxZ;gz++){
+   const key=gx+','+gz;let bucket=next.get(key);
+   if(!bucket){bucket=[];next.set(key,bucket)}bucket.push(o);
+  }
+ }
+ objectSpatialGrid=next;
+}
+rebuildObjectSpatialGrid();
+const TOWER_BASE_Y=terrainY(-18,-48);
+const DECORATIVE_BOULDERS=Array.from({length:24},(_,i)=>{
+ const a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ return {x,z,baseY:terrainY(x,z)};
+});
 let buildRotation=0;
 let gameMode='battle';
 let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false,playerShotPulse=0,zoneX=0,zoneZ=0,lastMinimapDraw=0,lastHudUpdate=0;
@@ -559,19 +627,22 @@ function circleRectHit(x,z,cx,cz,hx,hz,r){const qx=Math.max(cx-hx,Math.min(x,cx+
 function circleHouseHit(x,z,o,r){const a=o.rotation||0,dx=x-o.x,dz=z-o.z,lx=dx*Math.cos(a)-dz*Math.sin(a),lz=dx*Math.sin(a)+dz*Math.cos(a),hx=o.w*.5,hz=(o.depth||4)*.5;const qx=Math.max(-hx,Math.min(lx,hx)),qz=Math.max(-hz,Math.min(lz,hz));return (lx-qx)**2+(lz-qz)**2<r*r}
 function collidesAt(x,z,radius=PLAYER_RADIUS){
  if(x<-118+radius||x>118-radius||z<-118+radius||z>118-radius)return true;
- if(Math.sqrt(((x-28)/12.8)**2+((z+37)/10.4)**2)<1+PLAYER_RADIUS/10)return true;
+ const lakeX=(x-28)/12.8,lakeZ=(z+37)/10.4;
+ if(lakeX*lakeX+lakeZ*lakeZ<(1+PLAYER_RADIUS/10)**2)return true;
  if(circleRectHit(x,z,-18,-48,1.45,1.45,radius))return true;
- // Decorative boulders placed by the terrain renderer are solid too.
- for(let i=0;i<24;i++){const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r;if(Math.hypot(x-bx,z-bz)<.82+radius)return true}
- for(const o of objects){
-  if(o.type==='tree'){if(Math.hypot(x-o.x,z-o.z)<.88+radius)return true}
+ for(const rock of DECORATIVE_BOULDERS){
+  const dx=x-rock.x,dz=z-rock.z,limit=.82+radius;
+  if(dx*dx+dz*dz<limit*limit)return true;
+ }
+ for(const o of objectListAt(x,z)){
+  if(o.type==='tree'){const dx=x-o.x,dz=z-o.z,limit=.88+radius;if(dx*dx+dz*dz<limit*limit)return true}
   else if(o.type==='house'){if(circleHouseHit(x,z,o,radius+.08))return true}
   else if(o.type==='car'){if(circleHouseHit(x,z,o,radius+.12))return true}
-  else if(o.type==='rock'){if(Math.hypot(x-o.x,z-o.z)<o.s*.78+radius)return true}
+  else if(o.type==='rock'){const dx=x-o.x,dz=z-o.z,limit=o.s*.78+radius;if(dx*dx+dz*dz<limit*limit)return true}
   else if(o.type==='crate'){if(circleRectHit(x,z,o.x,o.z,.55,.55,radius))return true}
   else if(o.type==='wall'){if(circleHouseHit(x,z,{x:o.x,z:o.z,w:3.5,depth:.35,rotation:o.rotation||0},radius))return true}
  }
- return false
+ return false;
 }
 function movePlayer(dx,dz){const nx=Math.max(-118,Math.min(118,px+dx)),nz=Math.max(-118,Math.min(118,pz+dz));if(!collidesAt(nx,pz))px=nx;if(!collidesAt(px,nz))pz=nz}
 // Spawn bots only on clear, reachable ground. The old random spawn ignored buildings,
@@ -600,18 +671,17 @@ function insideEllipsoid(dx,dy,dz,rx,ry,rz){
  return (dx/rx)**2+(dy/ry)**2+(dz/rz)**2<=1;
 }
 function shotBlockedAt(x,z,worldY,pad=.045){
- const towerBase=terrainY(-18,-48),towerY=worldY-towerBase;
+ const towerY=worldY-TOWER_BASE_Y;
  if(pointInOrientedBox(x,z,-18,-48,1.2,1.2,0,pad)&&towerY>=-pad&&towerY<=6.05+pad)return true;
  if(pointInOrientedBox(x,z,-18,-48,2.1,2.1,0,pad)&&towerY>=5.8-pad&&towerY<=6.65+pad)return true;
  if(Math.abs(x+18)<=.62+pad&&Math.abs(z+48)<=.62+pad&&towerY>=6.3&&towerY<=10.1)return true;
  if(pointInOrientedBox(x,z,-18,-48,1.12,1.12,0,pad)&&towerY>=9.95&&towerY<=10.55)return true;
- // Decorative boulders around the island spawn.
- for(let i=0;i<24;i++){
-  const a=i*2.399,r=24+(i%6)*6,bx=Math.cos(a)*r,bz=Math.sin(a)*r,base=terrainY(bx,bz);
-  if(insideEllipsoid(x-bx,worldY-(base+.35),z-bz,1.1+pad,.7+pad,1.25+pad))return true;
+ for(const rock of DECORATIVE_BOULDERS){
+  const dx=x-rock.x,dz=z-rock.z;
+  if(Math.abs(dx)<=1.1+pad&&Math.abs(dz)<=1.25+pad&&insideEllipsoid(dx,worldY-(rock.baseY+.35),dz,1.1+pad,.7+pad,1.25+pad))return true;
  }
- for(const o of objects){
-  const base=terrainY(o.x,o.z),localY=worldY-base,dx=x-o.x,dz=z-o.z;
+ for(const o of objectListAt(x,z)){
+  const base=o._baseY??terrainY(o.x,o.z),localY=worldY-base,dx=x-o.x,dz=z-o.z;
   if(localY<-.06||localY>30)continue;
   if(o.type==='house'){
    if(pointInOrientedBox(x,z,o.x,o.z,o.w*.5,(o.depth||4)*.5,o.rotation||0,pad)&&localY<=o.h+.48+pad)return true;
@@ -622,8 +692,8 @@ function shotBlockedAt(x,z,worldY,pad=.045){
    const sc=o.scale||1;
    if(Math.hypot(dx,dz)<=.34*sc+pad&&localY<=2.18*sc+pad)return true;
    if(insideEllipsoid(dx,localY-2.55*sc,dz,1.48*sc+pad,1.72*sc+pad,1.42*sc+pad))return true;
-   if(insideEllipsoid(dx+.72*sc,localY-2.72*sc,dz-.12, .92*sc+pad,1.12*sc+pad,.94*sc+pad))return true;
-   if(insideEllipsoid(dx-.72*sc,localY-3.02*sc,dz+.08, .88*sc+pad,1.18*sc+pad,.90*sc+pad))return true;
+   if(insideEllipsoid(dx+.72*sc,localY-2.72*sc,dz-.12,.92*sc+pad,1.12*sc+pad,.94*sc+pad))return true;
+   if(insideEllipsoid(dx-.72*sc,localY-3.02*sc,dz+.08,.88*sc+pad,1.18*sc+pad,.90*sc+pad))return true;
    if(insideEllipsoid(dx-.08,localY-3.72*sc,dz-.08,.72*sc+pad,.92*sc+pad,.76*sc+pad))return true;
   }else if(o.type==='rock'){
    const sc=o.s||.7;
@@ -735,7 +805,9 @@ function playerTargetsBot(bot){
 }
 function updateCombatBot(bot,dt){
  const dx=px-bot.x,dz=pz-bot.z,d=Math.max(.001,Math.hypot(dx,dz)),nx=dx/d,nz=dz/d,ratio=bot.hp/bot.maxHp,role=bot.role||'ASSAULT';
- const hasLOS=botLineOfSight(bot);
+ let hasLOS;
+ if((bot._losCacheTimer||0)>0){bot._losCacheTimer=Math.max(0,bot._losCacheTimer-dt);hasLOS=!!bot._losCacheValue}
+ else{hasLOS=botLineOfSight(bot);bot._losCacheValue=hasLOS;bot._losCacheTimer=bot.boss?.10:.14}
  if(bot.boss){
   bot.enraged=ratio<.55;
   bot.dashCooldown=Math.max(0,bot.dashCooldown-dt);
@@ -791,7 +863,7 @@ function updateCombatBot(bot,dt){
  bot.muzzleFlash=Math.max(0,(bot.muzzleFlash||0)-dt);
  bot.fireTimer-=dt;
  const fireDistance=Math.hypot(px-bot.x,pz-bot.z),range=bot.rangeMax||30;
- if(fireDistance<=range&&fireDistance>.1&&bot.fireTimer<=0&&botLineOfSight(bot)){
+ if(fireDistance<=range&&fireDistance>.1&&bot.fireTimer<=0&&hasLOS){
   const playerMoving=!!(keys.w||keys.a||keys.s||keys.d||keys.shift);
   const rangeRatio=Math.max(0,Math.min(1,fireDistance/range));
   let chance=(bot.accuracy||.60)-Math.pow(rangeRatio,1.25)*.19-(playerMoving?.075:0)+(bot.duckTimer>0?.045:0);
@@ -860,6 +932,7 @@ function startNewMatch(mode='battle'){
  const zoneStarts=[[-42,0],[42,0],[0,-42],[0,42],[-30,-30],[30,-30],[-30,30],[30,30]],zoneStart=zoneStarts[Math.floor(Math.random()*zoneStarts.length)];zoneX=zoneStart[0];zoneZ=zoneStart[1];
  // Reset the existing game state in-place; no page reload or lost event handlers.
  objects.splice(0,objects.length,...initialObjects.map(o=>({...o})));
+ rebuildObjectSpatialGrid();
  bots.splice(0,bots.length,...(gameMode==='training'?[]:initialBots.map(b=>({...b}))));
  px=0;pz=0;yaw=0;pitch=-.20;hp=100;shield=50;ammo=30;kills=0;killBoostLevel=0;killBoostTimer=0;elapsed=0;zoneR=70;outsideZone=false;zoneDamageTimer=0;zoneWarningTimer=0;footstepTimer=0;zoneHasStarted=false;
  reload=0;buildRotation=0;inventory=[makeWeapon(weaponDefs[0]),null,null,null,null];activeSlot=0;shotCooldown=0;medkits=1;shieldPotions=1;lootDrops=[];trainingWeaponSpawns=[];openedChests.clear();builds=6;
@@ -882,9 +955,14 @@ function startNewMatch(mode='battle'){
  toast('Neues Match gestartet • 360°-Umsehen aktiv');
 }
 function showShot(){
- const gun=document.getElementById('gunview'),flash=document.getElementById('muzzleflash'),line=document.getElementById('traceLine');
- gun.classList.remove('recoil','flash');void gun.offsetWidth;gun.classList.add('recoil','flash');
- const muzzleBox=flash.getBoundingClientRect(),muzzleX=muzzleBox.left+muzzleBox.width*.5,muzzleY=muzzleBox.top+muzzleBox.height*.5;line.setAttribute('x1',(muzzleX/Math.max(1,window.innerWidth)*100).toFixed(2)+'%');line.setAttribute('y1',(muzzleY/Math.max(1,window.innerHeight)*100).toFixed(2)+'%');line.setAttribute('x2','50%');line.setAttribute('y2','50%');line.setAttribute('opacity','.9');
+ const gun=document.getElementById('gunview'),line=document.getElementById('traceLine');
+ gun.classList.remove('recoil','flash');
+ requestAnimationFrame(()=>{
+  if(!started)return;
+  gun.classList.add('recoil','flash');
+  line.setAttribute('x1','47%');line.setAttribute('y1','82%');
+  line.setAttribute('x2','50%');line.setAttribute('y2','50%');line.setAttribute('opacity','.9');
+ });
  setTimeout(()=>{gun.classList.remove('flash','recoil');line.setAttribute('opacity','0')},115);
 }
 function shoot(){
@@ -1003,7 +1081,7 @@ function useMedkit(){if(medkits>0&&hp<100){medkits--;hp=Math.min(100,hp+55);SFX.
 function useShield(){if(shieldPotions>0&&shield<100){shieldPotions--;shield=Math.min(100,shield+50);SFX.pickup();toast('SCHILD AUFGELADEN');hud()}else toast('KEIN SCHILDTRANK / SCHILD VOLL')}
 function updateInteractHint(){const chest=objects.some(o=>o.type==='crate'&&!openedChests.has(o)&&Math.hypot(o.x-px,o.z-pz)<3.2),nearby=lootDrops.filter(l=>Math.hypot(l.x-px,l.z-pz)<2.6).sort((a,b)=>Math.hypot(a.x-px,a.z-pz)-Math.hypot(b.x-px,b.z-pz))[0],e=document.getElementById('lootHint');e.style.display=started&&(chest||nearby)?'block':'none';e.textContent=chest?'E – TRUHE ÖFFNEN':nearby?.type==='weapon'?'E – '+(nearby.weapon?.name||'WAFFE')+' AUFHEBEN':nearby?'E – LOOT AUFHEBEN':''}
 function rotateBuild(){buildRotation=(buildRotation+Math.PI/2)%(Math.PI*2);toast('WAND GEDREHT: '+Math.round(buildRotation*180/Math.PI)+'°')}
-function build(){if(builds<=0){toast('KEINE BAUTEILE');return}const distance=3.1,x=px+Math.sin(yaw)*distance,z=pz-Math.cos(yaw)*distance;if(collidesAt(x,z)){toast('HIER IST KEIN PLATZ FÜR DECKUNG');return}objects.push({type:'wall',x,z,rotation:buildRotation});builds--;SFX.build();toast('WAND GEBAUT • '+Math.round(buildRotation*180/Math.PI)+'°')}
+function build(){if(builds<=0){toast('KEINE BAUTEILE');return}const distance=3.1,x=px+Math.sin(yaw)*distance,z=pz-Math.cos(yaw)*distance;if(collidesAt(x,z)){toast('HIER IST KEIN PLATZ FÜR DECKUNG');return}objects.push({type:'wall',x,z,rotation:buildRotation});rebuildObjectSpatialGrid();builds--;SFX.build();toast('WAND GEBAUT • '+Math.round(buildRotation*180/Math.PI)+'°')}
 let lookDX=0,lookPitchDelta=0;
 let mouseSensitivityX=1,mouseSensitivityY=1;
 const BASE_LOOK_SENS=.0022;
@@ -1442,19 +1520,19 @@ function render(){if(gl.isContextLost())throw new Error('WebGL-Kontext verloren.
 gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
 drawTerrain(vp);
 drawRoadNetwork(vp);
-for(let i=0;i<24;i++){let a=i*2.399,r=24+(i%6)*6,x=Math.cos(a)*r,z=Math.sin(a)*r;draw(x,terrainY(x,z)+.35,z,1.1,.7,1.25,[.43,.48,.43],vp)}
+for(const rock of DECORATIVE_BOULDERS)draw(rock.x,rock.baseY+.35,rock.z,1.1,.7,1.25,[.43,.48,.43],vp)
 // CLEAR LANDMARKS: paved road, dashed markings, lake, shoreline and a lookout tower visible from spawn.
 // The continuous center road is part of ROAD_PATHS and is rendered as one joined mesh.
 
 drawSphere(28,-1.92,-37,12.55,.13,10.15,[.12,.42,.55],vp);drawSphere(28,-1.82,-37,11.9,.045,9.5,[.10,.53,.68],vp);drawGroundRing(vp,28,-37,13.05,10.65,.62,.045,[.66,.59,.39],48);
 const towerY=terrainY(-18,-48);draw(-18,towerY+3,-48,2.4,6,2.4,[.38,.34,.27],vp);draw(-18,towerY+6.2,-48,4.2,.8,4.2,[.25,.23,.20],vp);draw(-18,towerY+8.2,-48,1.1,3.5,1.1,[.28,.30,.29],vp);draw(-18,towerY+10.2,-48,2.2,.35,2.2,[.78,.65,.34],vp);
 const renderForwardX=Math.sin(yaw),renderForwardZ=-Math.cos(yaw);
-for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>116*116)continue;const dist=Math.sqrt(dist2||.0001);if(dist>24&&(dx*renderForwardX+dz*renderForwardZ)/dist<-.46)continue;const gy=terrainY(o.x,o.z);if(o.type==='tree'){
+for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*100)continue;const dist=Math.sqrt(dist2||.0001);if(dist>24&&(dx*renderForwardX+dz*renderForwardZ)/dist<-.46)continue;const gy=o._baseY??terrainY(o.x,o.z);if(o.type==='tree'){
  const sc=o.scale||1,variant=(o.variant||0)%3;
  const pine=[.075,.28,.12],oak=[.10,.36,.15],birch=[.20,.40,.19];
  drawSphere(o.x,gy+.10,o.z,1.02*sc,.14,1.02*sc,[.10,.18,.11],vp);
  draw(o.x,gy+1.02*sc,o.z,variant===2?.27:.34,2.05*sc,variant===2?.27:.34,[.29,.17,.10],vp);
- if(dist2>54*54){const canopy=variant===0?[.09,.31,.14]:variant===1?[.11,.37,.16]:[.18,.39,.19];drawSphere(o.x,gy+2.68*sc,o.z,1.14*sc,1.30*sc,1.10*sc,canopy,vp);continue;}
+ if(dist2>40*40){const canopy=variant===0?[.09,.31,.14]:variant===1?[.11,.37,.16]:[.18,.39,.19];drawSphere(o.x,gy+2.68*sc,o.z,1.14*sc,1.30*sc,1.10*sc,canopy,vp);continue;}
  if(variant===0){
   drawSphere(o.x,gy+1.78*sc,o.z,.94*sc,.90*sc,.94*sc,pine,vp);
   drawSphere(o.x,gy+2.43*sc,o.z,.76*sc,.91*sc,.76*sc,[.08,.32,.13],vp);
@@ -1485,7 +1563,7 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>116*1
  drawRot(o.x,gy+.16,o.z,o.w+.08,.28,depth+.08,[.28,.27,.24],vp,houseRot);
  drawRot(o.x,gy+o.h+.10,o.z,o.w+.42,.23,depth+.42,style.roof,vp,houseRot);
  drawRot(o.x,gy+o.h+.235,o.z,o.w+.28,.055,depth+.28,style.trim,vp,houseRot);
- if(dist2>58*58)continue;
+ if(dist2>34*34)continue;
  drawRot(frontX,gy+o.h*.93,frontZ,o.w*.88,.12,.09,style.trim,vp,houseRot);
  const door=sideOffset(-o.w*.08);
  drawRot(door[0],gy+.79,door[1],.82,1.52,.13,[.22,.14,.10],vp,houseRot);
@@ -1545,7 +1623,7 @@ if(o.variant===4){
  drawRot(o.x,gy+1.02,o.z-.12,1.66,.48,2.05,[.055,.12,.16],vp,carYaw);
  drawRot(o.x,gy+1.07,o.z-.12,1.46,.34,1.82,[.13,.30,.36],vp,carYaw);
  drawRot(o.x,gy+1.32,o.z-.12,1.76,.10,2.14,paint,vp,carYaw);
- if(dist2>48*48)continue;
+ if(dist2>34*34)continue;
  // Four tucked-in wheels; their outer faces remain within the body width.
  for(const axle of [-1.34,1.34])for(const side of [-1,1]){
   const wheel=point(side*.94,axle),hub=point(side*1.075,axle);
@@ -1562,9 +1640,9 @@ if(o.variant===4){
  }
 }else if(o.type==='rock'){drawSphere(o.x,gy+o.s*.43,o.z,o.s*1.22,o.s*.72,o.s,[.37,.40,.38],vp);drawSphere(o.x-.16*o.s,gy+o.s*.72,o.z+.08*o.s,o.s*.72,o.s*.48,o.s*.7,[.44,.46,.43],vp)}else if(o.type==='crate'){draw(o.x,gy+.58,o.z,1.05,1.05,1.05,[.39,.27,.15],vp);draw(o.x,gy+.58,o.z-.54,.12,.95,.04,[.65,.48,.25],vp);draw(o.x,gy+.58,o.z+.54,.12,.95,.04,[.65,.48,.25],vp)}else if(o.type==='wall')drawRot(o.x,gy+1.5,o.z,3.5,3,.35,[.38,.72,.68],vp,o.rotation||0)}
 for(const l of lootDrops){const gy=terrainY(l.x,l.z);if(l.type==='weapon'){drawGroundWeapon(l.x,gy,l.z,l.weapon?.id||'rifle',vp,-.62+Math.sin(elapsed*1.1+l.x*.17)*.10,l.weapon?.rarity||'common')}else if(l.type==='ammo'){drawRot(l.x,gy+.15,l.z,.78,.28,.58,[.48,.31,.12],vp,.22);drawRot(l.x,gy+.31,l.z,.72,.08,.52,[.72,.51,.22],vp,.22);for(let n=0;n<5;n++){const ax=l.x-.27+n*.135;draw(ax,gy+.43,l.z-.12,.075,.22,.075,[.78,.67,.35],vp);drawSphere(ax,gy+.55,l.z-.12,.055,.07,.055,[.88,.78,.48],vp)}}else{const col=l.type==='medkit'?[.2,.9,.35]:[.2,.65,1];drawRot(l.x,gy+.28,l.z,.58,.48,.48,col,vp,.18);drawSphere(l.x,gy+.58,l.z,.22,.13,.22,[.92,.94,.9],vp);if(l.type==='medkit')drawRot(l.x,gy+.59,l.z,.12,.38,.08,[.88,.12,.12],vp,0)}}
-if(gameMode==='battle')drawGroundRing(vp,zoneX,zoneZ,zoneR,zoneR,.48,.24,[.55,1,.30],96);
+if(gameMode==='battle')drawGroundRing(vp,zoneX,zoneZ,zoneR,zoneR,.48,.24,[.55,1,.30],64);
 for(let bot of bots)if(bot.alive){
- const botDx=bot.x-px,botDz=bot.z-pz,botDist2=botDx*botDx+botDz*botDz;if(botDist2>126*126)continue;const botDist=Math.sqrt(botDist2||.0001);if(botDist>18&&(botDx*renderForwardX+botDz*renderForwardZ)/botDist<-.52)continue;
+ const botDx=bot.x-px,botDz=bot.z-pz,botDist2=botDx*botDx+botDz*botDz;if(botDist2>100*100)continue;const botDist=Math.sqrt(botDist2||.0001);if(botDist>18&&(botDx*renderForwardX+botDz*renderForwardZ)/botDist<-.52)continue;
  const by=terrainY(bot.x,bot.z),aim=Math.atan2(px-bot.x,-(pz-bot.z));
  if(bot.boss)drawOverlordCharacter(bot,by,aim,vp);
  else if(!bot.trainingDummy)drawAssaultCharacter(bot,by,aim,vp);
