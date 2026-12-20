@@ -553,11 +553,41 @@ placeBatch(46,(x,z)=>({type:'crate',x,z}),.95,110,1);
 placeBatch(24,(x,z)=>({type:'wall',x,z,rotation:Math.floor(mapRand()*4)*Math.PI/2}),2.0,110,1.6);
 placeBatch(52,(x,z)=>({type:'shrub',x,z,scale:seeded(.72,1.18),variant:Math.floor(mapRand()*4)}),1.35,114,1.2);
 placeBatch(56,(x,z)=>({type:'tuft',x,z,scale:seeded(.75,1.35),variant:Math.floor(mapRand()*4)}),.55,114,.7);
-function addFixedProp(o,pad=.18){const radius=o.type==='bus'?Math.hypot(o.w*.5,o.depth*.5):o.type==='bench'?1.5:o.type==='busStop'?1.9:o.type==='streetlight'?.5:1;if(reservedSpot(o.x,o.z,pad)||overlapsPlaced(o.x,o.z,radius))return false;objects.push(o);return true;}
-for(const [x,z,rotation] of [[-22,-78.2,Math.PI/2],[36,-78.2,Math.PI/2],[-30,-16.2,Math.PI/2],[24,63.8,Math.PI/2]])addFixedProp({type:'bus',x,z,w:2.9,h:2.35,depth:7.6,rotation,paint:0});
-for(const [x,z,rotation] of [[16,-77.4,0],[-46,-15.4,0],[52,64.0,0]])addFixedProp({type:'busStop',x,z,rotation});
-for(const [x,z,rotation] of [[-9,-77.5,0],[9,-77.5,0],[-30,-15.5,0],[30,-15.5,0],[-52,52.5,Math.PI/2],[52,52.5,Math.PI/2],[10,64.2,0],[-10,64.2,0]])addFixedProp({type:'bench',x,z,rotation});
-for(const [x,z] of [[-5.7,-92],[5.7,-92],[-5.7,-48],[5.7,-48],[-5.7,18],[5.7,18],[-5.7,92],[5.7,92],[-84,-77.7],[84,-77.7],[-84,-15.7],[84,52.3]])addFixedProp({type:'streetlight',x,z,rotation:0});
+function addFixedProp(o){
+ const radius=o.type==='bus'?Math.hypot(o.w*.5,o.depth*.5):o.type==='busStop'?1.9:o.type==='bench'?1.5:.5;
+ if(Math.hypot(o.x,o.z)<20||Math.hypot((o.x-28)/12.8,(o.z+37)/10.4)<1.25||Math.hypot(o.x+18,o.z+48)<6)return false;
+ const roadPad=o.type==='bus'?.15:o.type==='busStop'?.95:o.type==='bench'?.5:.2;
+ if(nearNewRoad(o.x,o.z,roadPad)||overlapsPlaced(o.x,o.z,radius*.55))return false;
+ objects.push(o);return true;
+}
+for(const [x,z] of [[-60,-79],[60,-79],[-45,65],[45,65]])addFixedProp({type:'bus',x,z,w:2.9,h:2.35,depth:7.6,rotation:Math.PI/2,paint:0});
+for(const [x,z,rotation] of [[-60,-65,0],[60,-65,0],[-60,-3,0]])addFixedProp({type:'busStop',x,z,rotation,w:3.05,depth:1.45,h:2.8});
+for(const [x,z,rotation] of [[-30,-78,0],[30,-78,0],[84,-16,0],[-30,64,0],[30,64,0]])addFixedProp({type:'bench',x,z,rotation,w:2,depth:.58,h:1.2});
+for(const [x,z] of [[-96,-62],[-70,-62],[70,-62],[-96,0],[-42,0],[42,0],[70,0],[-96,70],[-42,70],[70,70]])addFixedProp({type:'streetlight',x,z,rotation:0,w:.2,depth:.2,h:6.9});
+function addRoadsideExtras(type,target,step,minClearance,maxClearance,dimensions){
+ const candidates=[];
+ for(let x=-108;x<=108;x+=step)for(let z=-108;z<=108;z+=step){
+  if(Math.hypot(x,z)<22||Math.hypot((x-28)/12.8,(z+37)/10.4)<1.25||Math.hypot(x+18,z+48)<6)continue;
+  let nearest=null;
+  for(const path of ROAD_PATHS)for(let i=1;i<path.points.length;i++){
+   const a=path.points[i-1],b=path.points[i],distance=roadSegmentDistance(x,z,a,b);
+   if(!nearest||distance<nearest.distance){nearest={distance,width:path.width,dx:b[0]-a[0],dz:b[1]-a[1]}}
+  }
+  if(!nearest)continue;
+  const edge=nearest.width*.5;
+  if(nearest.distance<edge+minClearance||nearest.distance>edge+maxClearance)continue;
+  candidates.push({x,z,rotation:Math.atan2(-nearest.dz,nearest.dx),rank:mapRand()});
+ }
+ candidates.sort((a,b)=>a.rank-b.rank);
+ let added=0;
+ for(const p of candidates){
+  if(addFixedProp({type,x:p.x,z:p.z,rotation:p.rotation,...dimensions})&&++added>=target)break;
+ }
+ return added;
+}
+addRoadsideExtras('busStop',1,6.5,.9,6.0,{w:3.05,depth:1.45,h:2.8});
+addRoadsideExtras('bench',4,6.5,.45,6.5,{w:2,depth:.58,h:1.2});
+addRoadsideExtras('streetlight',8,7.0,.8,8.0,{w:.2,depth:.2,h:6.9});
 // Build GPU road buffers only after ROAD_PATHS and terrainY have been initialized.
 const roadShoulderMesh=buildRoadMesh(ROAD_PATHS,'shoulder');
 const roadSurfaceMesh=buildRoadMesh(ROAD_PATHS,'surface');
@@ -1622,6 +1652,7 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
  const housePoint=(lx,lz)=>[o.x+Math.cos(houseRot)*lx+Math.sin(houseRot)*lz,o.z-Math.sin(houseRot)*lx+Math.cos(houseRot)*lz];
  const front=housePoint(0,-(depth*.5+.045)),frontX=front[0],frontZ=front[1];
  const sideOffset=side=>housePoint(side,-(depth*.5+.045));
+ const frontOffset=(point,amount)=>[point[0]-Math.sin(houseRot)*amount,point[1]-Math.cos(houseRot)*amount];
  drawRot(o.x,gy+o.h*.5,o.z,o.w,o.h,depth,style.wall,vp,houseRot);
  drawRot(o.x,gy+.16,o.z,o.w+.08,.28,depth+.08,[.28,.27,.24],vp,houseRot);
  drawRot(o.x,gy+o.h+.10,o.z,o.w+.42,.23,depth+.42,style.roof,vp,houseRot);
@@ -1630,23 +1661,21 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
  drawRot(frontX,gy+o.h*.93,frontZ,o.w*.88,.12,.09,style.trim,vp,houseRot);
  const door=sideOffset(-o.w*.08);
  drawRot(door[0],gy+.79,door[1],.82,1.52,.13,[.22,.14,.10],vp,houseRot);
- drawRot(door[0],gy+.79,door[1]-.035,.68,1.38,.035,[.39,.25,.16],vp,houseRot);
- drawSphere(door[0]+Math.cos(houseRot)*.22,gy+.78,door[1]-Math.sin(houseRot)*.22,.055,.055,.055,[.88,.69,.32],vp);
+ {const face=frontOffset(door,.035);drawRot(face[0],gy+.79,face[1],.68,1.38,.035,[.39,.25,.16],vp,houseRot)}
+ {const knob=housePoint(-o.w*.08+.22,-(depth*.5+.15));drawSphere(knob[0],gy+.78,knob[1],.055,.055,.055,[.88,.69,.32],vp)}
  const windowCount=o.w>7.2?3:2;
  for(let wi=0;wi<windowCount;wi++){
   const offset=(wi-(windowCount-1)/2)*(o.w*.58/windowCount),win=sideOffset(offset);
   drawRot(win[0],gy+o.h*.66,win[1],.94,.78,.11,style.trim,vp,houseRot);
-  drawRot(win[0],gy+o.h*.66,win[1]-.045,.78,.62,.045,style.glass,vp,houseRot);
-  drawRot(win[0],gy+o.h*.66,win[1]-.073,.075,.62,.025,[.83,.87,.82],vp,houseRot);
-  drawRot(win[0],gy+o.h*.66,win[1]-.075,.78,.065,.025,style.trim,vp,houseRot);
+  {const glass=frontOffset(win,.045),mullion=frontOffset(win,.073),sill=frontOffset(win,.075);drawRot(glass[0],gy+o.h*.66,glass[1],.78,.62,.045,style.glass,vp,houseRot);drawRot(mullion[0],gy+o.h*.66,mullion[1],.075,.62,.025,[.83,.87,.82],vp,houseRot);drawRot(sill[0],gy+o.h*.66,sill[1],.78,.065,.025,style.trim,vp,houseRot)}
  }
- if(o.h>4.8)for(const side of [-1,1]){const win=sideOffset(side*o.w*.23);drawRot(win[0],gy+o.h*.87,win[1]-.015,.62,.48,.08,style.trim,vp,houseRot);drawRot(win[0],gy+o.h*.87,win[1]-.06,.50,.36,.035,style.glass,vp,houseRot)}
+ if(o.h>4.8)for(const side of [-1,1]){const win=sideOffset(side*o.w*.23),frame=frontOffset(win,.015),glass=frontOffset(win,.06);drawRot(frame[0],gy+o.h*.87,frame[1],.62,.48,.08,style.trim,vp,houseRot);drawRot(glass[0],gy+o.h*.87,glass[1],.50,.36,.035,style.glass,vp,houseRot)}
  if(o.variant===0||o.variant===3){
-  drawRot(frontX,gy+2.10,frontZ-.52,o.w*.43,.14,.82,style.roof,vp,houseRot);
-  for(const side of [-1,1]){const p=sideOffset(side*o.w*.23);drawRot(p[0],gy+1.05,p[1]-.55,.11,1.95,.11,style.trim,vp,houseRot)}
+  {const awning=frontOffset(front,.52);drawRot(awning[0],gy+2.10,awning[1],o.w*.43,.14,.82,style.roof,vp,houseRot)}
+  for(const side of [-1,1]){const p=frontOffset(sideOffset(side*o.w*.23),.55);drawRot(p[0],gy+1.05,p[1],.11,1.95,.11,style.trim,vp,houseRot)}
  }else if(o.variant===1){
-  for(const side of [-1,1]){const p=sideOffset(side*o.w*.42);drawRot(p[0],gy+o.h*.56,p[1]-.07,.13,o.h*.72,.13,[.27,.17,.12],vp,houseRot)}
-  drawRot(frontX,gy+o.h*.48,frontZ-.075,o.w*.80,.12,.07,[.27,.17,.12],vp,houseRot);
+  for(const side of [-1,1]){const p=frontOffset(sideOffset(side*o.w*.42),.07);drawRot(p[0],gy+o.h*.56,p[1],.13,o.h*.72,.13,[.27,.17,.12],vp,houseRot)}
+  {const beam=frontOffset(front,.075);drawRot(beam[0],gy+o.h*.48,beam[1],o.w*.80,.12,.07,[.27,.17,.12],vp,houseRot)}
  }else if(o.variant===2){
   drawRot(o.x,gy+o.h+.36,o.z,o.w*.34,.18,depth*.28,[.30,.35,.37],vp,houseRot);
   drawRot(o.x-o.w*.18,gy+o.h+.32,o.z,.34,.34,.34,[.37,.40,.39],vp,houseRot);
@@ -1656,39 +1685,29 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
  }
 if(o.variant===4){
   // Farmhouse veranda: floor, awning and timber posts.
-  const porchZ=frontZ-.72;
-  drawRot(frontX,gy+.20,porchZ,o.w*.78,.18,1.52,[.48,.34,.20],vp,houseRot);
-  drawRot(frontX,gy+1.94,porchZ,o.w*.84,.16,1.72,style.roof,vp,houseRot);
+  const porch=frontOffset(front,.72);
+  drawRot(porch[0],gy+.20,porch[1],o.w*.78,.18,1.52,[.48,.34,.20],vp,houseRot);
+  drawRot(porch[0],gy+1.94,porch[1],o.w*.84,.16,1.72,style.roof,vp,houseRot);
   for(const side of [-1,1])for(const forward of [-.60,.60]){
-   const postX=frontX+Math.cos(houseRot)*side*o.w*.34+Math.sin(houseRot)*forward;
-   const postZ=frontZ-Math.sin(houseRot)*side*o.w*.34-Math.cos(houseRot)*forward;
-   drawRot(postX,gy+1.02,postZ,.13,1.72,.13,[.36,.25,.16],vp,houseRot);
+   const post=housePoint(side*o.w*.34,-(depth*.5+.045+forward));drawRot(post[0],gy+1.02,post[1],.13,1.72,.13,[.36,.25,.16],vp,houseRot);
   }
  }
  if(o.variant===5){
   // Workshop facade with a wide roller door and small high windows.
-  const garage=sideOffset(0);
-  drawRot(garage[0],gy+1.12,garage[1]-.055,o.w*.60,1.95,.075,[.16,.19,.20],vp,houseRot);
-  for(let n=0;n<5;n++)drawRot(garage[0],gy+.28+n*.33,garage[1]-.105,o.w*.56,.035,.025,[.42,.46,.45],vp,houseRot);
+  const garage=sideOffset(0),garageFace=frontOffset(garage,.055),garageLines=frontOffset(garage,.105);
+  drawRot(garageFace[0],gy+1.12,garageFace[1],o.w*.60,1.95,.075,[.16,.19,.20],vp,houseRot);
+  for(let n=0;n<5;n++)drawRot(garageLines[0],gy+.28+n*.33,garageLines[1],o.w*.56,.035,.025,[.42,.46,.45],vp,houseRot);
   for(const side of [-1,1]){
-   const win=sideOffset(side*o.w*.36);
-   drawRot(win[0],gy+o.h*.78,win[1]-.08,.48,.42,.045,style.glass,vp,houseRot);
+   const win=frontOffset(sideOffset(side*o.w*.36),.08);drawRot(win[0],gy+o.h*.78,win[1],.48,.42,.045,style.glass,vp,houseRot);
   }
  }
  if(o.variant===6){
   // Contemporary hillside villa: broad glass frontage, balcony and clean roofline.
   drawRot(o.x,gy+o.h+.18,o.z,o.w+.50,.22,depth+.50,[.83,.82,.73],vp,houseRot);
-  const balconyZ=frontZ-Math.cos(houseRot)*.70,balconyX=frontX-Math.sin(houseRot)*.70;
-  drawRot(balconyX,gy+3.45,balconyZ,o.w*.78,.16,1.35,[.55,.58,.57],vp,houseRot);
-  drawRot(balconyX,gy+4.05,balconyZ-Math.cos(houseRot)*.58,o.w*.78,.10,.10,[.78,.84,.83],vp,houseRot);
-  for(const side of [-1,1]){
-   const p=sideOffset(side*o.w*.34);
-   drawRot(p[0]+Math.sin(houseRot)*.62,gy+1.25,p[1]-Math.cos(houseRot)*.62,.16,2.45,.16,[.86,.82,.70],vp,houseRot);
-  }
-  for(let n=0;n<4;n++){
-   const offset=(n-1.5)*o.w*.19,p=sideOffset(offset);
-   drawRot(p[0]+Math.sin(houseRot)*.08,gy+4.85,p[1]-Math.cos(houseRot)*.08,1.45,1.10,.08,[.08,.32,.43],vp,houseRot);
-  }
+  const balcony=frontOffset(front,.70);drawRot(balcony[0],gy+3.45,balcony[1],o.w*.78,.16,1.35,[.55,.58,.57],vp,houseRot);
+  const balconyRail=frontOffset(balcony,.58);drawRot(balconyRail[0],gy+4.05,balconyRail[1],o.w*.78,.10,.10,[.78,.84,.83],vp,houseRot);
+  for(const side of [-1,1]){const column=frontOffset(sideOffset(side*o.w*.34),.62);drawRot(column[0],gy+1.25,column[1],.16,2.45,.16,[.86,.82,.70],vp,houseRot)}
+  for(let n=0;n<4;n++){const offset=(n-1.5)*o.w*.19,p=frontOffset(sideOffset(offset),.08);drawRot(p[0],gy+4.85,p[1],1.45,1.10,.08,[.08,.32,.43],vp,houseRot)}
   for(let n=0;n<3;n++)drawRot(o.x+(n-1)*1.3,gy+o.h+.33,o.z,.72,.035,depth*.42,[.12,.19,.24],vp,houseRot+.12);
  }else if(o.variant===7||o.variant===11){
   // Three/four-storey town block with repeatable windows and a strong entrance.
@@ -1697,10 +1716,10 @@ if(o.variant===4){
    const fy=gy+1.45+floor*2.05;
    drawRot(o.x,fy-.92,o.z,o.w+.12,.13,depth+.12,style.trim,vp,houseRot);
    for(let col=0;col<windowColumns;col++){
-    const offset=(col-(windowColumns-1)/2)*(o.w*.78/windowColumns),p=sideOffset(offset);
-    drawRot(p[0]+Math.sin(houseRot)*.075,fy,p[1]-Math.cos(houseRot)*.075,1.18,1.08,.10,style.trim,vp,houseRot);
-    drawRot(p[0]+Math.sin(houseRot)*.14,fy,p[1]-Math.cos(houseRot)*.14,1.00,.91,.055,style.glass,vp,houseRot);
-    drawRot(p[0]+Math.sin(houseRot)*.18,fy,p[1]-Math.cos(houseRot)*.18,.055,.91,.025,[.83,.86,.81],vp,houseRot);
+    const offset=(col-(windowColumns-1)/2)*(o.w*.78/windowColumns),p=sideOffset(offset),frame=frontOffset(p,.075),glass=frontOffset(p,.14),mullion=frontOffset(p,.18);
+    drawRot(frame[0],fy,frame[1],1.18,1.08,.10,style.trim,vp,houseRot);
+    drawRot(glass[0],fy,glass[1],1.00,.91,.055,style.glass,vp,houseRot);
+    drawRot(mullion[0],fy,mullion[1],.055,.91,.025,[.83,.86,.81],vp,houseRot);
    }
   }
   drawRot(frontX-Math.sin(houseRot)*.20,gy+1.25,frontZ-Math.cos(houseRot)*.20,2.35,2.25,.18,[.12,.18,.22],vp,houseRot);
@@ -1721,15 +1740,14 @@ if(o.variant===4){
    const offset=(n-3)*o.w*.135;
    drawRot(canopyX+Math.cos(houseRot)*offset,gy+3.17,canopyZ,.25,.045,2.0,n%2?[.94,.83,.62]:[.97,.94,.85],vp,houseRot);
   }
-  drawRot(frontX+Math.sin(houseRot)*.16,gy+4.02,frontZ-Math.cos(houseRot)*.16,o.w*.62,.66,.15,[.12,.20,.25],vp,houseRot);
-  drawRot(frontX+Math.sin(houseRot)*.25,gy+4.02,frontZ-Math.cos(houseRot)*.25,o.w*.48,.30,.055,[.87,.76,.49],vp,houseRot);
+  {const sign=frontOffset(front,.16),glass=frontOffset(front,.25);drawRot(sign[0],gy+4.02,sign[1],o.w*.62,.66,.15,[.12,.20,.25],vp,houseRot);drawRot(glass[0],gy+4.02,glass[1],o.w*.48,.30,.055,[.87,.76,.49],vp,houseRot)}
   for(const side of [-1,1]){
    const p=sideOffset(side*o.w*.40);
    drawRot(p[0],gy+1.35,p[1],.16,2.55,.16,style.trim,vp,houseRot);
   }
   for(let n=0;n<3;n++){
    const offset=(n-1)*2.1,p=sideOffset(offset);
-   const tx=p[0]+Math.sin(houseRot)*2.15,tz=p[1]-Math.cos(houseRot)*2.15;
+   const table=frontOffset(p,2.15),tx=table[0],tz=table[1];
    drawSphere(tx,gy+1.05,tz,.63,.08,.63,[.66,.52,.34],vp);
    drawRot(tx,gy+.55,tz,.11,.95,.11,[.20,.22,.23],vp,houseRot);
   }
@@ -1739,25 +1757,23 @@ if(o.variant===4){
   drawRot(canopyX,gy+3.85,canopyZ,o.w*1.02,.22,4.8,[.88,.84,.72],vp,houseRot);
   drawRot(canopyX,gy+3.98,canopyZ,o.w*1.04,.08,4.82,[.70,.12,.10],vp,houseRot);
   for(const side of [-1,1])for(const forward of [-1,1]){
-   const x=canopyX+Math.cos(houseRot)*side*o.w*.40+Math.sin(houseRot)*forward*1.78;
-   const z=canopyZ-Math.sin(houseRot)*side*o.w*.40-Math.cos(houseRot)*forward*1.78;
-   drawRot(x,gy+1.85,z,.18,3.65,.18,[.83,.82,.74],vp,houseRot);
+   const support=housePoint(side*o.w*.40,-(depth*.5+.045+2.45+forward*1.78));drawRot(support[0],gy+1.85,support[1],.18,3.65,.18,[.83,.82,.74],vp,houseRot);
   }
   for(let n=0;n<2;n++){
-   const p=sideOffset((n-.5)*2.35),x=p[0]+Math.sin(houseRot)*1.35,z=p[1]-Math.cos(houseRot)*1.35;
+   const p=frontOffset(sideOffset((n-.5)*2.35),1.35),screen=frontOffset(p,.25),x=p[0],z=p[1];
    drawRot(x,gy+1.02,z,.62,1.65,.48,[.85,.86,.81],vp,houseRot);
-   drawRot(x,gy+1.10,z-Math.cos(houseRot)*.25,.42,.42,.08,[.08,.20,.25],vp,houseRot);
+   drawRot(screen[0],gy+1.10,screen[1],.42,.42,.08,[.08,.20,.25],vp,houseRot);
    drawRot(x,gy+.32,z,.70,.12,.55,[.26,.28,.27],vp,houseRot);
   }
  }else if(o.variant===10){
   // Industrial workshop with roller shutters, concrete loading apron and roof vents.
   const door=sideOffset(0),doorX=door[0]-Math.sin(houseRot)*.09,doorZ=door[1]-Math.cos(houseRot)*.09;
-  drawRot(doorX,gy+2.05,doorZ,o.w*.66,3.55,.12,[.12,.18,.21],vp,houseRot);
-  for(let n=0;n<8;n++)drawRot(doorX,gy+.52+n*.42,doorZ-Math.cos(houseRot)*.07,o.w*.62,.045,.045,[.48,.54,.54],vp,houseRot);
-  drawRot(doorX-Math.sin(houseRot)*.20,gy+.12,doorZ-Math.cos(houseRot)*1.0,o.w*.76,.16,1.95,[.46,.47,.43],vp,houseRot);
+  const shutter=frontOffset([doorX,doorZ],.09),shutterLines=frontOffset([doorX,doorZ],.14);drawRot(shutter[0],gy+2.05,shutter[1],o.w*.66,3.55,.12,[.12,.18,.21],vp,houseRot);
+  for(let n=0;n<8;n++)drawRot(shutterLines[0],gy+.52+n*.42,shutterLines[1],o.w*.62,.045,.045,[.48,.54,.54],vp,houseRot);
+  {const apron=housePoint(.20,-(depth*.5+.045+1.0));drawRot(apron[0],gy+.12,apron[1],o.w*.76,.16,1.95,[.46,.47,.43],vp,houseRot)}
   for(const side of [-1,1]){
    const p=sideOffset(side*o.w*.38);
-   for(let floor=0;floor<3;floor++)drawRot(p[0]+Math.sin(houseRot)*.10,gy+4.65,p[1]-Math.cos(houseRot)*.10,.52,.50,.08,[.10,.32,.42],vp,houseRot);
+   {const high=frontOffset(p,.10);for(let floor=0;floor<3;floor++)drawRot(high[0],gy+4.65-floor*.0,high[1],.52,.50,.08,[.10,.32,.42],vp,houseRot)}
   }
  }
 else if(o.variant===12){
