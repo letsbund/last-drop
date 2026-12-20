@@ -395,8 +395,8 @@ function buildRoadMesh(paths,kind){
    if(kind==='markings'){
     let cursor=0;
     while(cursor<len-.0001){
-     const phaseRemaining=8.2-dashPhase,run=Math.min(len-cursor,phaseRemaining);
-     if(dashPhase<3.1&&run>.0001){
+     const drawingDash=dashPhase<3.1,phaseRemaining=drawingDash?3.1-dashPhase:8.2-dashPhase,run=Math.min(len-cursor,phaseRemaining);
+     if(drawingDash&&run>.0001){
       const t0=cursor/len,t1=(cursor+run)/len,c0=[a[0]+dx*t0,a[1]+dz*t0],c1=[a[0]+dx*t1,a[1]+dz*t1],off=.225;
       const l0=[c0[0]-.07*dz/len,c0[1]+.07*dx/len],r0=[c0[0]+.07*dz/len,c0[1]-.07*dx/len],l1=[c1[0]-.07*dz/len,c1[1]+.07*dx/len],r1=[c1[0]+.07*dz/len,c1[1]-.07*dx/len];
       addQuad([l0[0],terrainY(l0[0],l0[1])+off,l0[1]],[r0[0],terrainY(r0[0],r0[1])+off,r0[1]],[r1[0],terrainY(r1[0],r1[1])+off,r1[1]],[l1[0],terrainY(l1[0],l1[1])+off,l1[1]]);
@@ -507,7 +507,7 @@ const landmarkHouses=[
  {type:'house',x:-42,z:-40,w:14.4,h:9.4,depth:12.4,variant:7,rotation:0,poi:'OLD TOWN'},
  {type:'house',x:42,z:24,w:14.8,h:7.4,depth:12.4,variant:8,rotation:Math.PI/2,poi:'LAKE DINER'},
  {type:'house',x:-42,z:84,w:14.2,h:7.8,depth:11.8,variant:6,rotation:0,poi:'HILL VILLA'},
- {type:'house',x:43,z:84,w:14.0,h:7.0,depth:11.6,variant:9,rotation:Math.PI/2,poi:'FUEL STOP'},
+ {type:'house',x:96,z:-40,w:14.0,h:7.0,depth:11.6,variant:9,rotation:Math.PI/2,poi:'FUEL STOP'},
  {type:'house',x:96,z:24,w:14.8,h:10.0,depth:12.8,variant:11,rotation:Math.PI/2,poi:'GRAND HOTEL'}
 ];
 for(const landmark of landmarkHouses){
@@ -1769,9 +1769,10 @@ if(o.variant===4){
   sphere(side*1.12,1.13,-.78,.14,.12,.19,paint);
  }
  for(const axle of [-1.40,1.40])for(const side of [-1,1]){
-  sphere(side*1.02,.34,axle,.22,.35,.35,dark);
-  sphere(side*1.155,.34,axle,.065,.19,.19,chrome);
-  sphere(side*1.205,.34,axle,.035,.075,.075,[.18,.24,.27]);
+  const wheel=point(side*1.04,axle),hub=point(side*1.17,axle);
+  drawWeaponCylinder(wheel[0],gy+.34,wheel[1],.70,.22,dark,vp,carYaw+Math.PI/2);
+  drawWeaponCylinder(hub[0],gy+.34,hub[1],.36,.075,chrome,vp,carYaw+Math.PI/2);
+  sphere(hub[0],.34,hub[1],.055,.10,.10,[.18,.24,.27]);
  }
  box(0,.62,-2.285,.92,.25,.055,[.055,.075,.083]);
  box(0,.67,-2.32,.50,.07,.035,chrome);
