@@ -1244,7 +1244,7 @@ function drawWeaponMesh(mesh,x,y,z,sx,sy,sz,color,vp,angle){
  gl.uniformMatrix4fv(uModel,false,m);gl.uniformMatrix4fv(um,false,matMul(vp,m));gl.uniform3fv(uc,color);
  gl.drawArrays(gl.TRIANGLES,0,mesh.count);
  gl.bindBuffer(gl.ARRAY_BUFFER,pb);gl.vertexAttribPointer(pl,3,gl.FLOAT,false,0,0);
- gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.vertexAttribPointer(nl,3,gl.FLOAT,false,0,0);boundGeometry='cube';
 }
 function drawWeaponPrism(x,y,z,sx,sy,sz,color,vp,angle){drawWeaponMesh(weaponPrismMesh,x,y,z,sx,sy,sz,color,vp,angle)}
 function drawWeaponCylinder(x,y,z,diameter,length,color,vp,angle){drawWeaponMesh(weaponCylinderMesh,x,y,z,diameter,diameter,length,color,vp,angle)}
