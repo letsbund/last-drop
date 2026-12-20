@@ -121,7 +121,7 @@ try {
     ammo: document.getElementById('ammo')?.textContent,
     started: getComputedStyle(document.getElementById('overlay')).display === 'none'
   }));
-  if (combatStress.renderError || !combatStress.started || !/^\\d+$/.test(combatStress.fps || '')) {
+  if (combatStress.renderError || !combatStress.started || /^\d+$/.test(combatStress.fps || '')) {
     failures.push('Movement/fire stress failed: ' + JSON.stringify(combatStress));
   }
   await guestPage.close();
