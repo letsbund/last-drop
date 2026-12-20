@@ -558,9 +558,9 @@ placeBatch(24,(x,z)=>({type:'wall',x,z,rotation:Math.floor(mapRand()*4)*Math.PI/
 placeBatch(52,(x,z)=>({type:'shrub',x,z,scale:seeded(.72,1.18),variant:Math.floor(mapRand()*4)}),1.35,114,1.2);
 placeBatch(56,(x,z)=>({type:'tuft',x,z,scale:seeded(.75,1.35),variant:Math.floor(mapRand()*4)}),.55,114,.7);
 function addFixedProp(o){
- const radius=o.type==='bus'?Math.hypot(o.w*.5,o.depth*.5):o.type==='busStop'?1.9:o.type==='bench'?1.5:.5;
+ const radius=o.type==='bus'?Math.hypot(o.w*.5,o.depth*.5):o.type==='busStop'?1.9:o.type==='bench'?1.5:o.type==='streetProp'?.7:.5;
  if(Math.hypot(o.x,o.z)<20||Math.hypot((o.x-28)/12.8,(o.z+37)/10.4)<1.25||Math.hypot(o.x+18,o.z+48)<6)return false;
- const roadPad=o.type==='bus'?.15:o.type==='busStop'?.95:o.type==='bench'?.5:.2;
+ const roadPad=o.type==='bus'?.15:o.type==='busStop'?.95:o.type==='bench'?.5:o.type==='streetProp'?.55:.2;
  if(nearNewRoad(o.x,o.z,roadPad)||overlapsPlaced(o.x,o.z,radius*.55))return false;
  objects.push(o);return true;
 }
@@ -592,6 +592,49 @@ function addRoadsideExtras(type,target,step,minClearance,maxClearance,dimensions
 addRoadsideExtras('busStop',1,6.5,.9,6.0,{w:3.05,depth:1.45,h:2.8});
 addRoadsideExtras('bench',4,6.5,.45,6.5,{w:2,depth:.58,h:1.2});
 addRoadsideExtras('streetlight',8,7.0,.8,8.0,{w:.2,depth:.2,h:6.9});
+addRoadsideExtras('streetProp',12,9.0,1.1,4.8,{w:.58,depth:.58,h:1.1,kind:'bin'});
+addRoadsideExtras('streetProp',8,11.0,1.0,4.0,{w:.48,depth:.48,h:1.05,kind:'hydrant'});
+addRoadsideExtras('streetProp',9,10.0,1.2,5.2,{w:.42,depth:.46,h:1.45,kind:'mailbox'});
+addRoadsideExtras('streetProp',8,13.0,1.2,4.8,{w:.38,depth:.42,h:1.9,kind:'sign'});
+// A short lane links the north-west road to a small, explorable cemetery.
+ROAD_PATHS.push({width:3.2,markings:false,points:[[-100,-72],[-100,-82],[-100,-88]]});
+function addCemeteryPart(o,radius=.8){
+ if(reservedSpot(o.x,o.z,.1)||overlapsPlaced(o.x,o.z,radius))return false;
+ objects.push(o);return true;
+}
+const graveRows=[[-104,-104],[-98,-104],[-92,-104],[-98,-99],[-92,-99],[-104,-94],[-98,-94]];
+for(let i=0;i<graveRows.length;i++){
+ const [x,z]=graveRows[i];
+ addCemeteryPart({type:'grave',x,z,w:.84,depth:.24,h:1.18,rotation:(i%3-1)*.06,variant:i===6?4:i%3},.55);
+}
+for(const x of [-105,-101.7,-98.4,-95.1,-91.8])addCemeteryPart({type:'fence',x,z:-109,w:3.0,depth:.16,h:1.0,rotation:0},.2);
+for(const x of [-108,-88])for(const z of [-104,-100,-96,-92])addCemeteryPart({type:'fence',x,z,w:3.0,depth:.16,h:1.0,rotation:Math.PI/2},.2);
+objects.push({type:'easterEgg',x:-94.5,z:-90.5,rotation:.18,scale:1});
+objects.push({type:'graveyard',x:-98,z:-99,w:19.2,depth:19.0,rotation:0,poi:'QUIET HOLLOW'});
+// More shade on streets: lines of trees at road edges, with room for cars and sidewalks.
+function placeRoadTreeRows(target){
+ const candidates=[];
+ for(const path of ROAD_PATHS)for(let i=1;i<path.points.length;i++){
+  const a=path.points[i-1],b=path.points[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz)||1,steps=Math.max(1,Math.floor(length/15));
+  for(let n=1;n<steps;n++){
+   const t=n/steps,x=a[0]+dx*t,z=a[1]+dz*t,nx=-dz/length,nz=dx/length;
+   for(const side of [-1,1]){
+    const px=x+nx*side*(path.width*.5+8.8),pz=z+nz*side*(path.width*.5+8.8);
+    if(reservedSpot(px,pz,1.3)||overlapsPlaced(px,pz,2.2))continue;
+    candidates.push({x:px,z:pz,rank:mapRand()});
+   }
+  }
+ }
+ candidates.sort((a,b)=>a.rank-b.rank);let made=0;
+ for(const p of candidates){
+  if(reservedSpot(p.x,p.z,1.3)||overlapsPlaced(p.x,p.z,2.2))continue;
+  objects.push({type:'tree',x:p.x,z:p.z,scale:seeded(.88,1.18),variant:Math.floor(mapRand()*5)});
+  if(++made>=target)break;
+ }
+ return made;
+}
+placeRoadTreeRows(28);
+
 // Build GPU road buffers only after ROAD_PATHS and terrainY have been initialized.
 const roadShoulderMesh=buildRoadMesh(ROAD_PATHS,'shoulder');
 const roadSurfaceMesh=buildRoadMesh(ROAD_PATHS,'surface');
