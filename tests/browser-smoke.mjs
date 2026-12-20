@@ -109,12 +109,12 @@ try {
   // repeatedly at live bots. This is a stability regression test, not a
   // machine-specific FPS benchmark.
   await guestPage.keyboard.down('w');
-  await guestPage.keyboard.down('shift');
+  await guestPage.keyboard.down('Shift');
   await guestPage.locator('#c').dispatchEvent('mousedown', { button: 0 });
   await guestPage.waitForTimeout(1200);
   await guestPage.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true })));
   await guestPage.keyboard.up('w');
-  await guestPage.keyboard.up('shift');
+  await guestPage.keyboard.up('Shift');
   const combatStress = await guestPage.evaluate(() => ({
     renderError: getComputedStyle(document.getElementById('renderError')).display !== 'none',
     fps: document.getElementById('fpsValue')?.textContent,
