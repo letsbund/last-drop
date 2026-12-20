@@ -1826,6 +1826,7 @@ if(o.variant===4){
   drawRot(o.x,gy+o.h+.30,o.z,o.w+.55,.32,depth+.55,style.trim,vp,houseRot);
   for(const side of [-1,1]){
    for(let floor=0;floor<floorCount;floor++)for(let col=0;col<2;col++){
+    const fy=gy+1.35+floor*floorSpacing;
     const p=housePoint(side*(o.w*.5+.075),(col-.5)*depth*.42);
     drawRot(p[0],fy,p[1],.09,.92,.72,style.glass,vp,houseRot);
     drawRot(p[0],fy,p[1],.12,.055,.74,style.trim,vp,houseRot);
