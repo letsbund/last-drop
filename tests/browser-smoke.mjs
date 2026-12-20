@@ -104,6 +104,26 @@ try {
   if (battle.mode !== 'SOLO • ISLAND 01' || battle.renderError || !battle.canvas) {
     failures.push('Battle Royale failed: ' + JSON.stringify(battle));
   }
+
+  // Exercise the exact heavy path reported by players: sprinting while firing
+  // repeatedly at live bots. This is a stability regression test, not a
+  // machine-specific FPS benchmark.
+  await guestPage.keyboard.down('w');
+  await guestPage.keyboard.down('shift');
+  await guestPage.locator('#c').dispatchEvent('mousedown', { button: 0 });
+  await guestPage.waitForTimeout(1200);
+  await guestPage.evaluate(() => document.dispatchEvent(new MouseEvent('mouseup', { button: 0, bubbles: true })));
+  await guestPage.keyboard.up('w');
+  await guestPage.keyboard.up('shift');
+  const combatStress = await guestPage.evaluate(() => ({
+    renderError: getComputedStyle(document.getElementById('renderError')).display !== 'none',
+    fps: document.getElementById('fpsValue')?.textContent,
+    ammo: document.getElementById('ammo')?.textContent,
+    started: getComputedStyle(document.getElementById('overlay')).display === 'none'
+  }));
+  if (combatStress.renderError || !combatStress.started || !/^\\d+$/.test(combatStress.fps || '')) {
+    failures.push('Movement/fire stress failed: ' + JSON.stringify(combatStress));
+  }
   await guestPage.close();
 
   const trainingPage = await newGamePage('training');
