@@ -1678,10 +1678,11 @@ for(let o of objects){const dx=o.x-px,dz=o.z-pz,dist2=dx*dx+dz*dz;if(dist2>100*1
   {const beam=frontOffset(front,.075);drawRot(beam[0],gy+o.h*.48,beam[1],o.w*.80,.12,.07,[.27,.17,.12],vp,houseRot)}
  }else if(o.variant===2){
   drawRot(o.x,gy+o.h+.36,o.z,o.w*.34,.18,depth*.28,[.30,.35,.37],vp,houseRot);
-  drawRot(o.x-o.w*.18,gy+o.h+.32,o.z,.34,.34,.34,[.37,.40,.39],vp,houseRot);
+  {const roofVent=housePoint(-o.w*.18,0);drawRot(roofVent[0],gy+o.h+.32,roofVent[1],.34,.34,.34,[.37,.40,.39],vp,houseRot)}
  }else{
-  drawRot(o.x,gy+o.h+.29,o.z-depth*.34,o.w*.76,.14,.16,style.trim,vp,houseRot);
-  drawRot(o.x,gy+o.h+.29,o.z+depth*.34,o.w*.76,.14,.16,style.trim,vp,houseRot);
+  const roofFront=housePoint(0,-depth*.34),roofBack=housePoint(0,depth*.34);
+  drawRot(roofFront[0],gy+o.h+.29,roofFront[1],o.w*.76,.14,.16,style.trim,vp,houseRot);
+  drawRot(roofBack[0],gy+o.h+.29,roofBack[1],o.w*.76,.14,.16,style.trim,vp,houseRot);
  }
 if(o.variant===4){
   // Farmhouse veranda: floor, awning and timber posts.
@@ -1708,7 +1709,7 @@ if(o.variant===4){
   const balconyRail=frontOffset(balcony,.58);drawRot(balconyRail[0],gy+4.05,balconyRail[1],o.w*.78,.10,.10,[.78,.84,.83],vp,houseRot);
   for(const side of [-1,1]){const column=frontOffset(sideOffset(side*o.w*.34),.62);drawRot(column[0],gy+1.25,column[1],.16,2.45,.16,[.86,.82,.70],vp,houseRot)}
   for(let n=0;n<4;n++){const offset=(n-1.5)*o.w*.19,p=frontOffset(sideOffset(offset),.08);drawRot(p[0],gy+4.85,p[1],1.45,1.10,.08,[.08,.32,.43],vp,houseRot)}
-  for(let n=0;n<3;n++)drawRot(o.x+(n-1)*1.3,gy+o.h+.33,o.z,.72,.035,depth*.42,[.12,.19,.24],vp,houseRot+.12);
+  for(let n=0;n<3;n++){const panel=housePoint((n-1)*1.3,0);drawRot(panel[0],gy+o.h+.33,panel[1],.72,.035,depth*.42,[.12,.19,.24],vp,houseRot+.12)}
  }else if(o.variant===7||o.variant===11){
   // Three/four-storey town block with repeatable windows and a strong entrance.
   const floorCount=o.variant===7?3:4,windowColumns=o.w>14?4:3;
@@ -1771,9 +1772,9 @@ if(o.variant===4){
   const shutter=frontOffset([doorX,doorZ],.09),shutterLines=frontOffset([doorX,doorZ],.14);drawRot(shutter[0],gy+2.05,shutter[1],o.w*.66,3.55,.12,[.12,.18,.21],vp,houseRot);
   for(let n=0;n<8;n++)drawRot(shutterLines[0],gy+.52+n*.42,shutterLines[1],o.w*.62,.045,.045,[.48,.54,.54],vp,houseRot);
   {const apron=housePoint(.20,-(depth*.5+.045+1.0));drawRot(apron[0],gy+.12,apron[1],o.w*.76,.16,1.95,[.46,.47,.43],vp,houseRot)}
-  for(const side of [-1,1]){
-   const p=sideOffset(side*o.w*.38);
-   {const high=frontOffset(p,.10);for(let floor=0;floor<3;floor++)drawRot(high[0],gy+4.65-floor*.0,high[1],.52,.50,.08,[.10,.32,.42],vp,houseRot)}
+  for(const side of [-1,1])for(let col=0;col<3;col++){
+   const p=housePoint(side*(o.w*.5+.075),(col-1)*depth*.25);
+   drawRot(p[0],gy+4.65,p[1],.52,.50,.08,[.10,.32,.42],vp,houseRot);
   }
  }
 else if(o.variant===12){
