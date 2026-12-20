@@ -469,7 +469,7 @@ let authClient=null,currentUser=null,currentProfile=null,authMode='signin',match
 const initialObjects=objects.map(o=>({...o}));
 let buildRotation=0;
 let gameMode='battle';
-let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false;
+let px=0,pz=0,yaw=0,pitch=-.20,hp=100,shield=50,ammo=30,kills=0,killBoostLevel=0,killBoostTimer=0,elapsed=0,zoneR=82,started=false,gameHasStarted=false,reload=0,builds=6,keys={},last=performance.now(),fire=false,aiming=false,jumpHeight=0,jumpVelocity=0,grounded=true,outsideZone=false,zoneDamageTimer=0,zoneWarningTimer=0,footstepTimer=0,zoneHasStarted=false,playerShotPulse=0;
 const weaponDefs=[
  {id:'rifle',name:'STURMGEWEHR',short:'AR',class:'rifle',autoFire:true,damage:30,rate:.105,mag:30,reserve:120,reloadTime:1.55,rarity:'common',ammoType:'medium'},
  {id:'pump',name:'PUMPGUN',short:'PUMP',class:'shotgun',damage:17,pellets:10,spread:.085,rate:.88,mag:5,reserve:25,reloadTime:2.05,rarity:'rare',ammoType:'shells'},
@@ -732,7 +732,7 @@ function updateCombatBot(bot,dt){
  bot.duckTimer=Math.max(0,(bot.duckTimer||0)-dt);
  bot.duckCooldown=Math.max(0,(bot.duckCooldown||0)-dt);
  // Read the player's aim cone. Bots react to being tracked, not only after taking a hit.
- const playerThreat=(aiming||fire)&&playerTargetsBot(bot);
+ const playerThreat=(aiming||fire||playerShotPulse>0)&&playerTargetsBot(bot);
  if(playerThreat&&bot.dodgeCooldown<=0&&d<bot.rangeMax+8){
   const screenSide=dx*(-Math.cos(yaw))-dz*Math.sin(yaw);
   bot.dodgeDir=Math.abs(screenSide)>.12?(screenSide>0?-1:1):(Math.random()<.5?-1:1);
@@ -870,7 +870,7 @@ function shoot(){
  if(!started||reload>0||shotCooldown>0||!w)return;
  const rounds=w.burst||1;
  if(w.ammo<rounds){fire=false;toast('ZU WENIG MUNITION — R ZUM NACHLADEN');return}
- w.ammo-=rounds;shotCooldown=w.rate;showShot();SFX.shot();hud();
+ w.ammo-=rounds;shotCooldown=w.rate;playerShotPulse=.22;showShot();SFX.shot();hud();
  const pellets=(w.pellets||1)*rounds,spread=w.spread||0,range=weaponMaxRange(w),damageByBot=new Map();
  for(let p=0;p<pellets;p++){
   const shotYaw=yaw+(Math.random()-.5)*spread*2;
@@ -1476,7 +1476,7 @@ for(let bot of bots)if(bot.alive){
 for(const p of Object.values(remotePlayers)){const py=terrainY(p.x,p.z),fx=Math.sin(p.yaw||0),fz=-Math.cos(p.yaw||0),rx=Math.cos(p.yaw||0),rz=Math.sin(p.yaw||0);draw(p.x,py+.78,p.z,.78,1.02,.48,[.08,.48,.68],vp);draw(p.x,py+1.55,p.z,.72,.62,.62,[.06,.31,.52],vp);draw(p.x,py+1.98,p.z,.58,.38,.58,[.12,.42,.66],vp);draw(p.x,py+2.14,p.z,.54,.12,.54,[.07,.15,.23],vp);draw(p.x-rx*.48,py+.86,p.z-rz*.48,.27,.78,.3,[.07,.32,.49],vp);draw(p.x+rx*.48,py+.86,p.z+rz*.48,.27,.78,.3,[.07,.32,.49],vp);drawRot(p.x+fx*.55,py+1.02,p.z+fz*.55,.14,.14,.82,[.12,.14,.16],vp,Math.PI-(p.yaw||0))}
 // First-person weapon is rendered by the HUD model only; remove floating world-space duplicate.
 }
-function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;
+function tick(now){let dt=Math.min((now-last)/1000,.04);last=now;if(started){networkTick(dt);elapsed+=dt;playerShotPulse=Math.max(0,playerShotPulse-dt);
  if(!grounded){jumpVelocity-=24*dt;jumpHeight+=jumpVelocity*dt;if(jumpHeight<=0){jumpHeight=0;jumpVelocity=0;grounded=true;SFX.land();}}document.getElementById('gunview').style.setProperty('--jump-offset',(-jumpHeight*22)+'px');
  yaw+=lookDX; yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw)); pitch=Math.max(-.62,Math.min(.62,pitch+lookPitchDelta));lookDX=0;lookPitchDelta=0;
  if(shotCooldown>0)shotCooldown=Math.max(0,shotCooldown-dt);if(reload>0){reload=Math.max(0,reload-dt);if(reload===0){const w=inventory[activeSlot];if(w){const missing=Math.max(0,w.mag-(Number(w.ammo)||0)),available=Math.max(0,Number(w.reserve)||0),loaded=Math.min(missing,available);w.ammo=(Number(w.ammo)||0)+loaded;w.reserve=available-loaded;if(loaded>0)toast('NACHGELADEN: +'+loaded);else toast('KEINE MUNITION MEHR')}hud()}}if(fire&&inventory[activeSlot]?.autoFire===true&&shotCooldown<=0&&reload<=0)shoot();if(killBoostTimer>0){killBoostTimer=Math.max(0,killBoostTimer-dt);if(killBoostTimer===0)killBoostLevel=0}let f=(keys.w?1:0)-(keys.s?1:0),s=(keys.d?1:0)-(keys.a?1:0),speed=(keys.shift?10:6.5)*(killBoostTimer>0?1+killBoostLevel*.12:1);let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*s)*speed*dt;movePlayer(dx,dz);if((f||s)&&grounded){footstepTimer-=dt;if(footstepTimer<=0){SFX.footstep(!!keys.shift);footstepTimer=keys.shift?.32:.47}}else footstepTimer=0;if(gameMode==='training'){
